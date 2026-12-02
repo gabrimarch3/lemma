@@ -23,6 +23,7 @@ const PERF = '/' + String(process.env.PERFORMER_PATH || 'p').replace(/^\/+|\/+$/
 const PERF_KEY = process.env.PERFORMER_KEY || '';
 const keyOk = (url) => !PERF_KEY || url.searchParams.get('k') === PERF_KEY;
 const COVER_TITLE = 'Statistiche di Wikipedia';
+const COVER_STYLE = (process.env.COVER_STYLE || 'stats').toLowerCase();
 const PUB = path.join(__dirname, 'public');
 
 // ---------- Sessioni ----------
@@ -311,7 +312,9 @@ const server = http.createServer(async (req, res) => {
       }
       s.lastSeen = Date.now();
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
-      const html = fs.existsSync(TEMPLATE_FILE)
+      // COVER_STYLE=stats (default): sito di statistiche indipendente con link "Visita Wikipedia".
+      // COVER_STYLE=wiki: pagina "Statistiche di Wikipedia" nella grafica di Wikipedia.
+      const html = COVER_STYLE === 'wiki' && fs.existsSync(TEMPLATE_FILE)
         ? coverPage(fmt(encode(s.code))).html
         : render('cover.html', { TOTAL: fmt(encode(s.code)), WIKI_LINK: '/wiki/' + MAIN_PAGE });
       return send(res, 200, html, undefined, {
