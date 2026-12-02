@@ -1,0 +1,5 @@
+.git
+.claude
+.env
+**/.DS_Store
+prototype/scripts/*.py

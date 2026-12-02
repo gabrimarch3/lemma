@@ -1,0 +1,482 @@
+// Lemma — prototipo. Nessuna dipendenza: Node >= 18.
+// Avvio: node server.js   (variabili: PORT, WIKI_LANG)
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const os = require('os');
+
+const PORT = Number(process.env.PORT || 3000);
+const LANG = process.env.WIKI_LANG || 'it';
+const WIKI = `https://${LANG}.wikipedia.org`;
+const MAIN_PAGE = { it: 'Pagina_principale', en: 'Main_Page' }[LANG] || 'Main_Page';
+// Policy Wikimedia: User-Agent onesto con un contatto. Il server non parte senza.
+const CONTACT = process.env.LEMMA_CONTACT;
+if (!CONTACT) {
+  console.error('Imposta LEMMA_CONTACT con il contatto da dichiarare a Wikimedia (email dedicata). Esempio:\n  LEMMA_CONTACT=lemma@esempio.it node prototype/server.js');
+  process.exit(1);
+}
+const UA = `LemmaPrototype/0.2 (${CONTACT}) personal magic-show prototype`;
+const SESSION_TTL = 30 * 60 * 1000;
+// Pannello del mago: percorso configurabile e chiave segreta (obbligatoria in produzione).
+const PERF = '/' + String(process.env.PERFORMER_PATH || 'p').replace(/^\/+|\/+$/g, '');
+const PERF_KEY = process.env.PERFORMER_KEY || '';
+const keyOk = (url) => !PERF_KEY || url.searchParams.get('k') === PERF_KEY;
+const COVER_TITLE = 'Statistiche di Wikipedia';
+const PUB = path.join(__dirname, 'public');
+
+// ---------- Sessioni ----------
+// code (6 cifre) -> { code, created, lastSeen, events[], performers:Set<res>, spectators:Set<res>, connected }
+const sessions = new Map();
+
+function newCode() {
+  let c;
+  do c = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+  while (sessions.has(c));
+  return c;
+}
+// Cifra di controllo pesata (1,3,1,3...) per intercettare errori di battitura e scambi.
+function checkDigit(s) {
+  let sum = 0;
+  for (let i = 0; i < s.length; i++) sum += Number(s[i]) * (i % 2 ? 3 : 1);
+  return String((10 - (sum % 10)) % 10);
+}
+// Numero mostrato: "6" + codice (6 cifre) + controllo = 8 cifre, es. 61.234.567
+function encode(code) { const d = '6' + code; return d + checkDigit(d); }
+function decode(num) {
+  const d = String(num).replace(/\D/g, '');
+  if (d.length !== 8 || d[0] !== '6') return null;
+  if (checkDigit(d.slice(0, 7)) !== d[7]) return null;
+  return d.slice(1, 7);
+}
+const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+function getSession(code) {
+  const s = code && sessions.get(code);
+  if (!s) return null;
+  if (Date.now() - s.lastSeen > SESSION_TTL) { closeSession(s); return null; }
+  return s;
+}
+function closeSession(s) {
+  for (const r of [...s.performers, ...s.spectators]) try { r.end(); } catch {}
+  sessions.delete(s.code);
+}
+setInterval(() => { for (const s of sessions.values()) getSession(s.code); }, 60_000).unref();
+
+function sse(res) {
+  res.writeHead(200, {
+    'content-type': 'text/event-stream',
+    'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no',
+  });
+  res.write('retry: 2000\n\n');
+  const ping = setInterval(() => res.write(': ping\n\n'), 20_000);
+  res.on('close', () => clearInterval(ping));
+}
+const push = (res, obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+
+function emit(s, ev) {
+  ev.t = Date.now();
+  s.events.push(ev);
+  if (s.events.length > 300) s.events.shift();
+  for (const r of s.performers) push(r, ev);
+}
+
+// ---------- Utility HTTP ----------
+function cookies(req) {
+  const out = {};
+  for (const part of (req.headers.cookie || '').split(';')) {
+    const i = part.indexOf('=');
+    if (i > 0) out[part.slice(0, i).trim()] = decodeURIComponent(part.slice(i + 1).trim());
+  }
+  return out;
+}
+function send(res, status, body, type = 'text/html; charset=utf-8', extra = {}) {
+  res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', ...extra });
+  res.end(body);
+}
+const json = (res, obj, status = 200) => send(res, status, JSON.stringify(obj), 'application/json');
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const tpl = (file) => fs.readFileSync(path.join(PUB, file), 'utf8');
+function render(file, vars) {
+  return tpl(file).replace(/\{\{(\w+)\}\}/g, (_, k) => (k in vars ? vars[k] : ''));
+}
+function readBody(req) {
+  return new Promise((resolve) => {
+    let b = '';
+    req.on('data', (c) => { b += c; if (b.length > 1e5) req.destroy(); });
+    req.on('end', () => { try { resolve(JSON.parse(b || '{}')); } catch { resolve({}); } });
+  });
+}
+// Tutte le richieste a Wikimedia passano da qui: UA onesto, massimo ~8 richieste al secondo,
+// pausa automatica se Wikimedia risponde 429.
+let nextSlot = 0, pausedUntil = 0;
+async function wiki(pathname) {
+  const now = Date.now();
+  if (now < pausedUntil) return new Response('', { status: 429 });
+  const wait = Math.max(0, nextSlot - now);
+  nextSlot = Math.max(now, nextSlot) + 125;
+  if (wait) await new Promise((r) => setTimeout(r, wait));
+  const r = await fetch(WIKI + pathname, { headers: { 'user-agent': UA } });
+  if (r.status === 429) {
+    pausedUntil = Date.now() + 60_000;
+    console.warn('Wikimedia ha risposto 429: pausa di 60 s');
+  } else if (r.status === 403) {
+    console.warn('Wikimedia ha risposto 403 su', pathname);
+  }
+  return r;
+}
+// Cache semplice in memoria.
+function cached(map, key, ttl, max = 300) {
+  const hit = map.get(key);
+  return hit && Date.now() - hit.t < ttl ? hit.v : undefined;
+}
+function store(map, key, v, max = 300) {
+  map.set(key, { t: Date.now(), v });
+  if (map.size > max) map.delete(map.keys().next().value);
+  return v;
+}
+const summaryCache = new Map();
+async function summary(title) {
+  const key = title.replace(/ /g, '_');
+  const hit = cached(summaryCache, key, 30 * 60 * 1000);
+  if (hit !== undefined) return hit;
+  try {
+    const r = await wiki('/api/rest_v1/page/summary/' + encodeURIComponent(key));
+    return store(summaryCache, key, r.ok ? await r.json() : null);
+  } catch { return null; }
+}
+
+// ---------- Pagine spettatore: skin Minerva locale + contenuti dalle API REST ----------
+// Nessuna pagina HTML né CSS viene scaricata da Wikipedia a ogni visita: la skin è una copia locale
+// (scripts/vendor-skin.js, eseguito una volta), i contenuti arrivano dall'API REST ufficiale.
+const TEMPLATE_FILE = path.join(PUB, 'vendor', 'template.html');
+const HOST_RE = new RegExp(`(?:https?:)?//${LANG}\\.(?:m\\.)?wikipedia\\.org(?=/)`, 'g');
+
+// Pagine che non vanno mai servite dalla copia: login, registrazione, modifica, preferenze.
+// Lo spettatore viene mandato sulla vera Wikipedia, dove non raccogliamo nulla.
+const BLOCK_TITLE = /^(Speciale|Special):(Entra|CreaUtenza|UserLogin|CreateAccount|UserLogout|Esci|Preferenze|Preferences|OpzioniMobile|MobileOptions|Notifiche|Notifications|OsservatiSpeciali|Watchlist|ConfermaEmail|CambiaCredenziali|ChangeCredentials|ResetPassword|ReimpostaPassword|BotPasswords)/i;
+const BLOCK_ACTION = /^(edit|submit|watch|unwatch|purge|delete|protect|rollback)$/i;
+
+function shouldGoReal(url) {
+  const title = url.pathname.startsWith('/wiki/') ? decodeURIComponent(url.pathname.slice(6)) : url.searchParams.get('title') || '';
+  return BLOCK_TITLE.test(title) || BLOCK_ACTION.test(url.searchParams.get('action') || '') || url.searchParams.has('veaction');
+}
+
+const SPECTATOR_JS = () => fs.readFileSync(path.join(PUB, 'spectator.js'), 'utf8');
+const SPECTATOR_CSS = () => fs.readFileSync(path.join(PUB, 'spectator.css'), 'utf8');
+
+function fmtDate(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return '';
+  const day = d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Europe/Rome' });
+  const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Rome' });
+  return `Ultima modifica il ${day} alle ${time}`;
+}
+
+// Riempie il template Minerva. Tutti i valori sono già sicuri per l'HTML.
+function page({ key, titleText, titleHtml, description, content, lastmod, status = 200 }) {
+  const cfg = `<script>window.__lm=${JSON.stringify({ wiki: WIKI, main: MAIN_PAGE, key })};</script>`;
+  const vars = {
+    KEY: esc(key),
+    TITLE_TEXT: esc(titleText),
+    TITLE_HTML: titleHtml,
+    TAGLINE: description ? `<div class="tagline">${esc(description)}</div>` : '',
+    CONTENT: content,
+    LASTMOD: esc(lastmod || ''),
+    HEAD_EXTRA: `<style>${SPECTATOR_CSS()}</style>`,
+    BODY_EXTRA: `${cfg}<script>${SPECTATOR_JS()}</script>`,
+  };
+  // Sostituzione in un solo passaggio: il contenuto dell'articolo non viene mai reinterpretato.
+  const html = fs.readFileSync(TEMPLATE_FILE, 'utf8').replace(/\{\{(\w+)\}\}/g, (_, k) => (k in vars ? vars[k] : ''));
+  return { status, html };
+}
+
+// HTML Parsoid dell'API REST -> contenuto pronto per il template.
+function cleanParsoid(raw) {
+  let body = (raw.match(/<body[^>]*>([\s\S]*)<\/body>/) || [])[1] || '';
+  body = body
+    .replace(/<script\b[\s\S]*?<\/script>/gi, '')
+    .replace(/<link[^>]*>/gi, '')
+    .replace(/\s(?:data-mw|data-parsoid|about)='[^']*'/g, '')
+    .replace(/\s(?:data-mw|data-parsoid|about)="[^"]*"/g, '')
+    .replace(/href="\.\/([^"]*)"/g, 'href="/wiki/$1"')
+    .replace(HOST_RE, '')
+    .replace(/(["'\s,])\/\/(thumb|upload|maps)\.wikimedia\.org/g, '$1https://$2.wikimedia.org');
+  return `<div class="mw-content-ltr mw-parser-output" lang="${LANG}" dir="ltr">${body}</div>`;
+}
+
+const articleCache = new Map();
+// Restituisce null se Wikimedia non risponde come previsto: in quel caso lo spettatore va sulla Wikipedia vera.
+async function articlePage(title) {
+  const key = title.replace(/ /g, '_');
+  let a = cached(articleCache, key, 30 * 60 * 1000);
+  if (a === undefined) {
+    const r = await wiki('/api/rest_v1/page/html/' + encodeURIComponent(key) + '?redirect=true');
+    if (r.status === 404) a = { missing: true };
+    else if (!r.ok) return null;
+    else {
+      const raw = await r.text();
+      const titleText = ((raw.match(/<title>([\s\S]*?)<\/title>/) || [])[1] || key.replace(/_/g, ' ')).replace(/<[^>]+>/g, '');
+      const modified = (raw.match(/<meta property="dc:modified" content="([^"]+)"/) || [])[1];
+      a = { titleText, modified, content: cleanParsoid(raw) };
+    }
+    store(articleCache, key, a, 100);
+  }
+  if (a.missing) {
+    const t = key.replace(/_/g, ' ');
+    return page({
+      key, titleText: t, titleHtml: esc(t), status: 404,
+      content: `<div class="mw-content-ltr mw-parser-output"><p>Questa pagina non esiste. Puoi <a href="/w/index.php?search=${encodeURIComponent(t)}&amp;title=Speciale:Ricerca&amp;fulltext=1">cercare il titolo di questa pagina</a> in altre pagine.</p></div>`,
+    });
+  }
+  const s = key === MAIN_PAGE ? null : await summary(a.titleText);
+  return page({
+    key: a.titleText.replace(/ /g, '_'),
+    titleText: a.titleText,
+    titleHtml: esc(a.titleText),
+    description: s && s.description,
+    content: a.content,
+    lastmod: fmtDate(a.modified),
+  });
+}
+
+// Pagina di copertura nello stile di Wikipedia: il primo numero contiene il codice di sessione.
+// Testi originali. Il secondo numero (612) serve solo come copertura per la moltiplicazione.
+function coverPage(total) {
+  const today = fmtDate(new Date(Date.now() - 3 * 3600 * 1000).toISOString());
+  const content = `<div class="mw-content-ltr mw-parser-output" lang="${LANG}" dir="ltr">
+<section data-mw-section-id="0">
+<p>Le <b>statistiche di Wikipedia</b> riassumono le dimensioni dell'enciclopedia libera. I dati comprendono tutte le edizioni linguistiche e vengono aggiornati ogni giorno.</p>
+<table class="wikitable" style="width:100%">
+<tbody>
+<tr><th style="text-align:left">Pagine totali (tutte le lingue)</th><td style="text-align:right"><b>${total}</b></td></tr>
+<tr><th style="text-align:left">Parole in media per voce</th><td style="text-align:right"><b>612</b></td></tr>
+<tr><th style="text-align:left">Edizioni linguistiche attive</th><td style="text-align:right">340</td></tr>
+<tr><th style="text-align:left">On line dal</th><td style="text-align:right">15 gennaio 2001</td></tr>
+</tbody>
+</table>
+<p>Moltiplicando le pagine totali per le parole medie di una voce si ottiene una stima, molto approssimata, di quante parole contiene l'intera Wikipedia.</p>
+</section>
+<section data-mw-section-id="1"><div class="mw-heading mw-heading2"><h2 id="Come_vengono_contate">Come vengono contate</h2></div>
+<p>Il totale comprende le voci enciclopediche e le pagine di servizio di ogni edizione. Il valore cambia di continuo, perché ogni minuto vengono create e modificate centinaia di pagine.</p>
+</section>
+<section data-mw-section-id="2"><div class="mw-heading mw-heading2"><h2 id="Parole_per_voce">Parole per voce</h2></div>
+<p>La media delle parole è calcolata sulle sole voci enciclopediche. Le voci più lunghe superano le diecimila parole, mentre gli abbozzi ne contano poche decine.</p>
+</section>
+</div>`;
+  return page({
+    key: COVER_TITLE.replace(/ /g, '_'),
+    titleText: COVER_TITLE,
+    titleHtml: esc(COVER_TITLE),
+    description: "dati sulle dimensioni dell'enciclopedia",
+    content,
+    lastmod: today,
+  });
+}
+
+// Pagina dei risultati di ricerca (Speciale:Ricerca) costruita dall'API REST.
+async function searchPage(q) {
+  const r = await wiki('/w/rest.php/v1/search/page?limit=20&q=' + encodeURIComponent(q));
+  if (!r.ok) return null;
+  const d = await r.json();
+  const items = (d.pages || []).map((p) => {
+    // Solo <span class="searchmatch"> sopravvive, senza altri attributi.
+    const ex = String(p.excerpt || '').replace(/<(?!\/?span\b)[^>]*>/g, '').replace(/<span\b[^>]*>/g, '<span class="searchmatch">');
+    return `<li class="mw-search-result"><div class="mw-search-result-heading"><a href="/wiki/${encodeURIComponent(p.key)}">${esc(p.title)}</a></div><div class="searchresult">${ex}…</div></li>`;
+  }).join('');
+  return page({
+    key: 'Speciale:Ricerca',
+    titleText: 'Risultati della ricerca',
+    titleHtml: 'Risultati della ricerca',
+    content: `<div class="mw-content-ltr mw-parser-output"><div class="searchresults">${items ? `<ul class="mw-search-results">${items}</ul>` : `<p class="mw-search-nonefound">Non ci sono risultati corrispondenti alla ricerca.</p>`}</div></div>`,
+  });
+}
+
+// ---------- Router ----------
+const server = http.createServer(async (req, res) => {
+  try {
+    const url = new URL(req.url, 'http://x');
+    const p = url.pathname;
+    const ck = cookies(req);
+
+    // Sito di copertura: crea (o riusa) la sessione e mostra il numero-codice.
+    if (p === '/' && req.method === 'GET') {
+      let s = getSession(ck.lm);
+      if (!s) {
+        const code = newCode();
+        s = { code, created: Date.now(), lastSeen: Date.now(), events: [], performers: new Set(), spectators: new Set(), connected: false };
+        sessions.set(code, s);
+      }
+      s.lastSeen = Date.now();
+      const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
+      const html = fs.existsSync(TEMPLATE_FILE)
+        ? coverPage(fmt(encode(s.code))).html
+        : render('cover.html', { TOTAL: fmt(encode(s.code)), WIKI_LINK: '/wiki/' + MAIN_PAGE });
+      return send(res, 200, html, undefined, {
+        'set-cookie': `lm=${s.code}; Path=/; Max-Age=${SESSION_TTL / 1000}; SameSite=Lax; HttpOnly${secure}`,
+      });
+    }
+    if (p === '/healthz') return send(res, 200, 'ok', 'text/plain');
+
+    // Pagina spettatore: copia fedele della Wikipedia vera.
+    if (p === '/wiki' || p === '/wiki/') return send(res, 302, '', undefined, { location: '/wiki/' + MAIN_PAGE });
+    if (p.startsWith('/wiki/') || p === '/w/index.php') {
+      const s = getSession(ck.lm);
+      // Nessuna sessione, mago non collegato, richieste non GET o pagine sensibili: si va sulla vera Wikipedia.
+      if (!s || !s.paired || req.method !== 'GET' || shouldGoReal(url)) {
+        return send(res, req.method === 'GET' ? 302 : 303, '', undefined, { location: WIKI + p + url.search });
+      }
+      s.lastSeen = Date.now();
+      const realHere = WIKI + p + url.search;
+      if (!fs.existsSync(TEMPLATE_FILE)) return send(res, 302, '', undefined, { location: realHere });
+
+      let out = null;
+      if (p === '/w/index.php') {
+        const q = url.searchParams.get('search') || '';
+        out = q.trim() ? await searchPage(q) : null;
+      } else {
+        const title = decodeURIComponent(p.slice(6));
+        if (/^(Speciale|Special):(PaginaCasuale|Random)/i.test(title)) {
+          const r = await wiki('/api/rest_v1/page/random/title');
+          const d = r.ok ? await r.json() : null;
+          const t = d && d.items && d.items[0] && d.items[0].title;
+          if (t) return send(res, 302, '', undefined, { location: '/wiki/' + encodeURIComponent(t) });
+        } else if (/^(Speciale|Special):/i.test(title)) {
+          out = null; // altre pagine speciali: Wikipedia vera
+        } else {
+          out = await articlePage(title);
+        }
+      }
+      // Paracadute: se Wikimedia non risponde come previsto, lo spettatore finisce sulla pagina vera.
+      if (!out) return send(res, 302, '', undefined, { location: realHere });
+      return send(res, out.status, out.html);
+    }
+
+    // Suggerimenti di ricerca reali (proxy).
+    if (p === '/api/search') {
+      const q = url.searchParams.get('q') || '';
+      if (!q.trim()) return json(res, { pages: [] });
+      const r = await wiki('/w/rest.php/v1/search/title?limit=10&q=' + encodeURIComponent(q));
+      const d = r.ok ? await r.json() : { pages: [] };
+      return json(res, {
+        pages: (d.pages || []).map((x) => ({
+          title: x.title,
+          key: x.key,
+          description: x.description || '',
+          thumb: x.thumbnail && x.thumbnail.url ? 'https:' + x.thumbnail.url.replace(/^https?:/, '') : null,
+        })),
+      });
+    }
+
+    // Eventi dallo spettatore.
+    if (p === '/api/event' && req.method === 'POST') {
+      const s = getSession(ck.lm);
+      const body = await readBody(req);
+      if (!s) return json(res, { ok: false });
+      s.lastSeen = Date.now();
+      if (!s.connected) {
+        s.connected = true;
+        emit(s, { type: 'connect', ua: String(req.headers['user-agent'] || '').slice(0, 200) });
+      }
+      const type = String(body.type || '').slice(0, 40);
+      const ev = { type };
+      for (const k of ['q', 'title', 'section', 'word', 'context', 'chosen']) if (body[k] != null) ev[k] = String(body[k]).slice(0, 500);
+      // Force F5: righe visibili sullo schermo dello spettatore.
+      if (type === 'view.stop' && Array.isArray(body.lines)) {
+        ev.lines = body.lines.slice(0, 40).map((l) => ({
+          w: (Array.isArray(l && l.w) ? l.w : []).slice(0, 40).map((x) => String(x).slice(0, 40)),
+          ps: !!(l && l.ps),
+          pe: !!(l && l.pe),
+        }));
+      }
+      if (type === 'article.open' && ev.title) {
+        const d = await summary(ev.title);
+        if (d) {
+          ev.extract = d.extract;
+          ev.description = d.description;
+          ev.image = d.thumbnail && d.thumbnail.source;
+        }
+      }
+      emit(s, ev);
+      return json(res, { ok: true });
+    }
+
+    // Canale comandi verso lo spettatore (redirect).
+    if (p === '/api/spectator-stream') {
+      const s = getSession(ck.lm);
+      if (!s) return send(res, 204, '');
+      sse(res);
+      s.spectators.add(res);
+      res.on('close', () => s.spectators.delete(res));
+      return;
+    }
+
+    // ---- Performer (PWA "Calcolatrice") ----
+    if (p === PERF) return send(res, 301, '', undefined, { location: PERF + '/' });
+    if (p === PERF + '/') {
+      const inject = `<script>window.__pk=${JSON.stringify(PERF_KEY)};</script>`;
+      return send(res, 200, tpl('performer.html').replace('</head>', inject + '</head>'));
+    }
+    if (p.startsWith(PERF + '/')) {
+      const f = p.slice(PERF.length + 1);
+      const files = { 'manifest.webmanifest': 'application/manifest+json', 'sw.js': 'text/javascript', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'icon-maskable.png': 'image/png', 'apple-touch-icon.png': 'image/png' };
+      if (files[f]) {
+        const extra = f === 'sw.js' ? { 'service-worker-allowed': PERF + '/' } : {};
+        return send(res, 200, fs.readFileSync(path.join(PUB, 'pwa', f)), files[f], extra);
+      }
+    }
+    if (p.startsWith('/api/') && ['/api/pair', '/api/peek-stream', '/api/redirect'].includes(p) && !keyOk(url)) {
+      return send(res, 403, '', 'text/plain');
+    }
+
+    if (p === '/api/pair') {
+      const code = decode(url.searchParams.get('n') || '');
+      const s = getSession(code);
+      if (s) s.paired = true;
+      return json(res, s ? { ok: true, code } : { ok: false });
+    }
+
+    if (p === '/api/peek-stream') {
+      const s = getSession(url.searchParams.get('code'));
+      if (!s) return send(res, 404, '');
+      sse(res);
+      for (const ev of s.events) push(res, ev); // replay: si vede anche ciò che è successo prima del pairing
+      s.performers.add(res);
+      res.on('close', () => s.performers.delete(res));
+      return;
+    }
+
+    if (p === '/api/redirect' && req.method === 'POST') {
+      const s = getSession(url.searchParams.get('code'));
+      if (!s) return json(res, { ok: false });
+      const target = url.searchParams.get('target') === 'home' ? 'home' : 'current';
+      for (const r of s.spectators) push(r, { type: 'redirect', target });
+      emit(s, { type: 'redirect.sent', target });
+      return json(res, { ok: true, spectators: s.spectators.size });
+    }
+
+    // File statici.
+    const file = path.join(PUB, path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
+    if (file.startsWith(PUB) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+      if (/\.(html|js)$/.test(file) && file.includes(`${path.sep}vendor${path.sep}`)) return send(res, 404, 'Not found', 'text/plain');
+      const types = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff' };
+      return send(res, 200, fs.readFileSync(file), types[path.extname(file)] || 'application/octet-stream');
+    }
+    send(res, 404, 'Not found', 'text/plain');
+  } catch (e) {
+    console.error(e);
+    if (!res.headersSent) send(res, 500, 'Errore', 'text/plain');
+  }
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+  const ips = Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal).map((i) => i.address);
+  console.log(`Lemma prototipo in ascolto su :${PORT}`);
+  for (const ip of ips) {
+    console.log(`  Spettatore (sito copertura): http://${ip}:${PORT}/`);
+    console.log(`  Performer (calcolatrice):    http://${ip}:${PORT}${PERF}/`);
+  }
+  if (!PERF_KEY) console.warn('ATTENZIONE: PERFORMER_KEY non impostata. In produzione impostala, altrimenti chiunque indovini un codice può leggere il peek.');
+});

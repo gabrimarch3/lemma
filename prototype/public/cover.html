@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Enciclometro — Quanto è grande Wikipedia?</title>
+<meta name="description" content="Quante pagine ci sono su Wikipedia? Statistiche e stime sulle dimensioni dell'enciclopedia libera.">
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --muted:#6b7385; --accent:#2f6fde; --line:#e3e6ec; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 16px; display:flex; align-items:center; gap:10px; }
+  .logo { width:28px; height:28px; border-radius:7px; background:linear-gradient(135deg,#2f6fde,#5fb0ff); display:grid; place-items:center; color:#fff; font-weight:700; font-size:15px; }
+  header b { font-size:17px; letter-spacing:.2px; }
+  main { max-width:640px; margin:0 auto; padding:20px 16px 40px; }
+  h1 { font-size:24px; line-height:1.25; margin:6px 0 6px; }
+  .lead { color:var(--muted); margin:0 0 18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:12px; }
+  .label { color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.6px; }
+  .big { font-size:40px; font-weight:700; letter-spacing:-.5px; font-variant-numeric:tabular-nums; margin:2px 0; }
+  .mid { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; margin:2px 0; }
+  .note { color:var(--muted); font-size:13px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .grid .card { margin:0; }
+  .grid .mid { font-size:24px; }
+  .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#1a8f4a; }
+  .live::before { content:""; width:7px; height:7px; border-radius:50%; background:#1a8f4a; }
+  article { margin:22px 0; color:#333; }
+  article h2 { font-size:18px; margin:18px 0 6px; }
+  .cta { display:block; text-align:center; background:var(--accent); color:#fff; text-decoration:none; font-weight:600; padding:15px; border-radius:12px; margin-top:24px; font-size:17px; }
+  footer { text-align:center; color:var(--muted); font-size:12px; padding:20px 16px 30px; }
+</style>
+</head>
+<body>
+<header><div class="logo">E</div><b>Enciclometro</b></header>
+<main>
+  <h1>Quante pagine ci sono su Wikipedia?</h1>
+  <p class="lead">Le dimensioni dell'enciclopedia libera, stimate ogni giorno su tutte le edizioni linguistiche.</p>
+
+  <div class="card">
+    <div class="label">Pagine totali, tutte le lingue</div>
+    <div class="big">{{TOTAL}}</div>
+    <span class="live">Stima aggiornata oggi</span>
+  </div>
+
+  <div class="card">
+    <div class="label">Parole in media per voce</div>
+    <div class="mid">612</div>
+    <div class="note">Media calcolata sulle voci enciclopediche, escluse le pagine di servizio.</div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="label">Edizioni</div><div class="mid">340+</div><div class="note">lingue attive</div></div>
+    <div class="card"><div class="label">Nata nel</div><div class="mid">2001</div><div class="note">15 gennaio</div></div>
+  </div>
+
+  <article>
+    <h2>Come si calcola?</h2>
+    <p>Sommiamo le pagine di ogni edizione linguistica, incluse voci, discussioni e pagine di servizio. Il numero cambia continuamente perché ogni minuto vengono create e modificate centinaia di pagine.</p>
+    <h2>E le parole?</h2>
+    <p>Moltiplicando il numero di pagine per le parole medie per voce si ottiene una stima, molto approssimata, delle parole contenute in tutta Wikipedia.</p>
+  </article>
+
+  <a class="cta" href="{{WIKI_LINK}}">Visita Wikipedia →</a>
+</main>
+<footer>Enciclometro · stime indipendenti, non affiliato a Wikimedia Foundation</footer>
+</body>
+</html>

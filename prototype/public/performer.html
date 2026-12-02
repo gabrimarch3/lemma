@@ -1,0 +1,440 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#fcfcfc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<title>Calcolatrice</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="Calcolatrice">
+<style>
+  /* Stile One UI (calcolatrice di sistema Samsung). Codice e icone originali. */
+  :root {
+    --bg:#fcfcfc; --ink:#000; --muted:#8c8c8c; --ghost:#d6d6d6; --key:#f1f1f1; --line:#e4e4e4;
+    --green:#3c9d43; --red:#e2463a; --eq:#3c9d43; --eqink:#fff; --panel:#fcfcfc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#000; --ink:#fafafa; --muted:#8c8c8c; --ghost:#2a2a2a; --key:#1d1d1d; --line:#262626; --green:#5bb55f; --red:#ff5a4b; --eq:#3f9f46; --panel:#000; }
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; user-select:none; -webkit-user-select:none; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:"SamsungOne", Roboto, "Segoe UI", -apple-system, Helvetica, Arial, sans-serif; overflow:hidden; }
+  .app { height:100%; display:flex; flex-direction:column; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+
+  /* Display */
+  .display { flex:1; min-height:0; display:flex; flex-direction:column; justify-content:flex-end; padding:12px 26px 14px; position:relative; }
+  #peekline { position:absolute; top:14px; left:26px; right:26px; font-size:13px; color:var(--ghost); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #expr { font-size:44px; line-height:1.2; text-align:right; word-break:break-all; font-weight:400; letter-spacing:-.5px; max-height:3.6em; overflow:hidden; }
+  #expr .op { color:var(--green); }
+  #preview { font-size:28px; color:var(--muted); text-align:right; min-height:40px; margin-top:6px; white-space:nowrap; overflow:hidden; }
+  #dot { position:absolute; top:6px; right:8px; width:4px; height:4px; border-radius:50%; background:transparent; }
+  #dot.on { background:var(--ghost); }
+  #dot.live { background:var(--muted); opacity:.35; }
+
+  /* Barra strumenti */
+  .tools { display:flex; align-items:center; padding:4px 18px 10px; gap:6px; }
+  .tools button { width:44px; height:40px; border:0; background:none; color:var(--muted); display:grid; place-items:center; padding:0; border-radius:20px; }
+  .tools button:active { background:var(--key); }
+  .tools svg { width:24px; height:24px; }
+  .tools .sp { flex:1; }
+  .tools #bs { color:var(--green); }
+  .divider { height:1px; background:var(--line); margin:0 22px; }
+
+  /* Tastiera */
+  .pad { padding:14px 16px 16px; }
+  .keys { display:grid; grid-template-columns:repeat(4, 1fr); gap:12px 14px; }
+  .k { aspect-ratio:1; width:100%; border-radius:50%; border:0; background:var(--key); color:var(--ink); font-size:31px; font-family:inherit; font-weight:400; padding:0; display:grid; place-items:center; }
+  .k:active { filter:brightness(.92); }
+  @media (prefers-color-scheme: dark) { .k:active { filter:brightness(1.4); } }
+  .k.g { color:var(--green); font-size:32px; }
+  .k.r { color:var(--red); }
+  .k.eq { background:var(--eq); color:var(--eqink); font-size:36px; }
+  .k small { font-size:24px; }
+
+  /* Cronologia = peek */
+  #hist { display:none; padding:10px 22px 16px; overflow:auto; user-select:text; -webkit-user-select:text; }
+  .histmode .keys { display:none; }
+  .histmode #hist { display:block; }
+  #hist .t { font-size:24px; font-weight:600; margin:4px 0 2px; }
+  #hist .d { color:var(--muted); font-size:14px; margin-bottom:8px; }
+  #hist img { max-width:100%; max-height:28vh; border-radius:10px; display:block; margin:6px 0; }
+  #hist .ex { font-size:14px; line-height:1.45; }
+  #hist .row { margin:8px 0; font-size:15px; text-align:right; color:var(--muted); }
+  #hist .row b { color:var(--ink); font-weight:500; font-size:20px; display:block; }
+  #hist .row b.w { color:var(--green); font-size:28px; }
+  #hist .acts { display:flex; gap:8px; margin:14px 0 8px; }
+  #hist .acts button { flex:1; padding:12px 6px; border-radius:22px; border:0; background:var(--key); color:var(--ink); font-size:14px; font-family:inherit; }
+  #hist .clear { display:block; width:100%; margin:10px 0 4px; padding:13px; border-radius:24px; border:0; background:var(--key); color:var(--ink); font-size:15px; font-family:inherit; }
+  .force { margin:14px 0 6px; padding-top:10px; border-top:1px solid var(--line); }
+  .force label { display:block; color:var(--muted); font-size:13px; margin-bottom:6px; }
+  .force input { width:100%; padding:11px 14px; border-radius:20px; border:1px solid var(--line); background:var(--key); color:var(--ink); font-size:15px; font-family:inherit; outline:none; user-select:text; -webkit-user-select:text; }
+  #outs { margin-top:10px; }
+  #outs .o { padding:9px 0; border-bottom:1px solid var(--line); font-size:15px; }
+  #outs .o b { color:var(--green); font-weight:600; }
+  #outs .o span { display:block; color:var(--muted); font-size:13px; margin-top:2px; }
+  #outs .none { color:var(--muted); font-size:14px; padding:6px 0; }
+  #log { font-size:11px; color:var(--muted); font-family:ui-monospace, Menlo, monospace; white-space:pre-wrap; margin-top:12px; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <div class="display" id="display">
+    <div id="dot"></div>
+    <div id="peekline"></div>
+    <div id="expr"></div>
+    <div id="preview"></div>
+  </div>
+
+  <div class="tools">
+    <button id="histBtn" aria-label="Cronologia">
+      <svg id="icoHist" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
+      <svg id="icoPad" viewBox="0 0 24 24" fill="currentColor" style="display:none"><circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg>
+    </button>
+    <button aria-label="Convertitore di unità">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8v3M11 8v4M15 8v3M19 8v2" stroke-linecap="round"/></svg>
+    </button>
+    <button aria-label="Calcolatrice scientifica">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h2.5l2.5 6 4-14h9"/></svg>
+    </button>
+    <span class="sp"></span>
+    <button id="bs" aria-label="Cancella">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 5H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H8.5L2.5 12z"/><path d="m11.5 9.5 5 5M16.5 9.5l-5 5"/></svg>
+    </button>
+  </div>
+  <div class="divider"></div>
+
+  <div class="pad" id="pad">
+    <div class="keys">
+      <button class="k r" data-k="C" id="kc">C</button>
+      <button class="k g" data-k="()">( )</button>
+      <button class="k g" data-k="%">%</button>
+      <button class="k g" data-k="/">÷</button>
+      <button class="k" data-k="7">7</button><button class="k" data-k="8">8</button><button class="k" data-k="9">9</button>
+      <button class="k g" data-k="*">×</button>
+      <button class="k" data-k="4">4</button><button class="k" data-k="5">5</button><button class="k" data-k="6">6</button>
+      <button class="k g" data-k="-">−</button>
+      <button class="k" data-k="1">1</button><button class="k" data-k="2">2</button><button class="k" data-k="3">3</button>
+      <button class="k g" data-k="+">+</button>
+      <button class="k" data-k="neg"><small>+/−</small></button>
+      <button class="k" data-k="0">0</button>
+      <button class="k" data-k=".">,</button>
+      <button class="k eq" data-k="=">=</button>
+    </div>
+
+    <div id="hist">
+      <div id="hTitle"><div class="row">Nessuna cronologia</div></div>
+      <div class="row">Ricerca<b id="hQ">—</b></div>
+      <div class="row">Sezione<b id="hSec">—</b></div>
+      <div class="row">Parola<b class="w" id="hWord">—</b></div>
+      <div class="force">
+        <label for="fw">Parole force (separate da virgola)</label>
+        <input id="fw" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="es. Roma, imperatore, anno">
+        <div id="outs"><div class="none">Nessuna schermata ricevuta</div></div>
+      </div>
+      <div class="acts">
+        <button id="rCur">Articolo reale</button>
+        <button id="rHome">Home reale</button>
+      </div>
+      <button class="clear" id="reset">Cancella cronologia</button>
+      <div id="log"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const K = window.__pk ? '&k=' + encodeURIComponent(window.__pk) : '';
+
+  // =============== Calcolatrice ===============
+  // Espressione interna: cifre, '.', + - * /, ( ), %   — visualizzata con , × ÷ − e separatori delle migliaia.
+  let expr = '', done = false;
+  const OPS = '+-*/';
+  const lastNumber = (s) => (s.match(/(\d+\.?\d*)%?$/) || [])[1] || '';
+
+  function fmtNum(n) {
+    const [i, d] = n.split('.');
+    return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d !== undefined ? ',' + d : '');
+  }
+  function pretty(s) {
+    return s.replace(/\d+\.?\d*/g, fmtNum)
+      .replace(/[+\-*/]/g, (o) => `<span class="op">${{ '+': '+', '-': '−', '*': '×', '/': '÷' }[o]}</span>`)
+      .replace(/[()%]/g, (c) => `<span class="op">${c}</span>`);
+  }
+  function resultStr(v) {
+    if (!isFinite(v)) return null;
+    if (Math.abs(v) >= 1e15 || (Math.abs(v) < 1e-9 && v !== 0)) return v.toExponential(8).replace('e+', 'E').replace('e', 'E');
+    return String(+v.toPrecision(15));
+  }
+
+  // Valutatore sicuro (niente eval): shunting-yard con meno unario e % come /100.
+  function evaluate(src) {
+    const opens = (src.match(/\(/g) || []).length - (src.match(/\)/g) || []).length;
+    src = src.replace(/[+\-*/(]+$/, '') + ')'.repeat(Math.max(0, opens));
+    const toks = src.match(/\d+\.?\d*|[+\-*/()%]/g);
+    if (!toks) return null;
+    const out = [], st = [];
+    const prec = { '+': 1, '-': 1, '*': 2, '/': 2, 'u': 3 };
+    let prev = null;
+    for (const t of toks) {
+      if (/\d/.test(t)) out.push(parseFloat(t));
+      else if (t === '%') { if (!out.length) return null; out.push(out.pop() / 100); }
+      else if (t === '(') { if (prev && (/\d/.test(prev) || prev === ')' || prev === '%')) pushOp('*'); st.push(t); }
+      else if (t === ')') { while (st.length && st[st.length - 1] !== '(') out.push(st.pop()); st.pop(); }
+      else {
+        const unary = t === '-' && (prev === null || prev === '(' || OPS.includes(prev));
+        pushOp(unary ? 'u' : t);
+      }
+      prev = t;
+    }
+    function pushOp(o) {
+      while (st.length && st[st.length - 1] !== '(' && (o === 'u' ? prec[st[st.length - 1]] > 3 : prec[st[st.length - 1]] >= prec[o])) out.push(st.pop());
+      st.push(o);
+    }
+    while (st.length) out.push(st.pop());
+    const s = [];
+    for (const t of out) {
+      if (typeof t === 'number') s.push(t);
+      else if (t === 'u') { if (!s.length) return null; s.push(-s.pop()); }
+      else if (t === '(') continue;
+      else { const b = s.pop(), a = s.pop(); if (a === undefined || b === undefined) return null; s.push(t === '+' ? a + b : t === '-' ? a - b : t === '*' ? a * b : a / b); }
+    }
+    return s.length === 1 ? s[0] : null;
+  }
+
+  function render() {
+    $('expr').innerHTML = expr ? pretty(expr) : '';
+    const len = $('expr').textContent.length;
+    $('expr').style.fontSize = (len <= 10 ? 44 : len <= 14 ? 38 : len <= 20 ? 32 : 28) + 'px';
+    let pv = '';
+    if (!done && /[+\-*/%]/.test(expr.replace(/^-/, ''))) {
+      const v = evaluate(expr);
+      const r = v === null ? null : resultStr(v);
+      if (r !== null) pv = r.includes('E') ? r : (r.startsWith('-') ? '−' : '') + fmtNum(r.replace('-', ''));
+    }
+    $('preview').textContent = pv;
+  }
+
+  function press(k) {
+    if (/^\d$/.test(k)) {
+      if (done) { expr = ''; done = false; }
+      if (lastNumber(expr).replace('.', '').length >= 15) return;
+      if (/\)$|%$/.test(expr)) expr += '*';
+      expr += k;
+    } else if (k === '.') {
+      if (done) { expr = ''; done = false; }
+      if (lastNumber(expr).includes('.')) return;
+      if (!/\d$/.test(expr)) expr += (/\)$|%$/.test(expr) ? '*' : '') + '0';
+      expr += '.';
+    } else if (OPS.includes(k)) {
+      done = false;
+      tryPair(lastNumber(expr));
+      if (!expr) { if (k === '-') expr = '-'; return render(); }
+      if (/[+\-*/]$/.test(expr)) expr = expr.slice(0, -1);
+      if (/\($/.test(expr) && k !== '-') return render();
+      expr += k;
+    } else if (k === '()') {
+      if (done) done = false;
+      const opens = (expr.match(/\(/g) || []).length - (expr.match(/\)/g) || []).length;
+      if (opens > 0 && /[\d)%]$/.test(expr)) expr += ')';
+      else expr += (/[\d)%]$/.test(expr) ? '*' : '') + '(';
+    } else if (k === '%') {
+      if (/[\d)]$/.test(expr)) expr += '%';
+    } else if (k === 'neg') {
+      done = false;
+      const m = expr.match(/(\(-)?(\d+\.?\d*%?)$/);
+      if (!m) expr += (/[\d)%]$/.test(expr) ? '*' : '') + '(-';
+      else if (m[1]) expr = expr.slice(0, -m[0].length) + m[2];
+      else expr = expr.slice(0, -m[2].length) + (/[\d)%]$/.test(expr.slice(0, -m[2].length)) ? '*' : '') + '(-' + m[2];
+    } else if (k === '=') {
+      tryPair(lastNumber(expr));
+      const v = evaluate(expr);
+      const r = v === null ? null : resultStr(v);
+      if (r !== null && /[+\-*/%]/.test(expr.replace(/^-/, ''))) { expr = r.includes('E') ? expr : r; done = true; }
+    } else if (k === 'C') {
+      expr = ''; done = false;
+    } else if (k === 'bs') {
+      if (done) { done = false; }
+      expr = expr.slice(0, -1);
+    }
+    render();
+  }
+
+  // Tasti. Pressione lunga su C = redirect alla pagina reale (sezione corrente).
+  let lp = null;
+  document.querySelectorAll('.k').forEach((b) => {
+    b.addEventListener('pointerdown', () => {
+      wake();
+      if (b.id === 'kc') lp = setTimeout(() => { lp = 'done'; redirect('current'); buzz(60); }, 800);
+    });
+    b.addEventListener('pointerup', () => {
+      if (b.id === 'kc') { clearTimeout(lp); if (lp === 'done') { lp = null; return; } }
+      press(b.dataset.k);
+    });
+    b.addEventListener('pointerleave', () => { if (b.id === 'kc' && lp !== 'done') clearTimeout(lp); });
+  });
+  $('bs').addEventListener('click', () => press('bs'));
+
+  // =============== Pairing ===============
+  let code = null, es = null;
+  try { code = sessionStorage.getItem('lm_code'); } catch {}
+  async function tryPair(num) {
+    const d = String(num || '').replace(/\D/g, '');
+    if (d.length !== 8 || d[0] !== '6') return;
+    const r = await fetch('/api/pair?n=' + d + K).then((x) => x.json()).catch(() => ({}));
+    if (!r.ok || r.code === code) return;
+    resetLocal();
+    code = r.code;
+    try { sessionStorage.setItem('lm_code', code); } catch {}
+    listen();
+  }
+
+  // =============== Peek (cronologia) ===============
+  const esc = (s) => String(s || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch {} };
+  function logLine(ev) {
+    const t = new Date(ev.t).toLocaleTimeString('it-IT');
+    const v = ev.q ?? ev.title ?? ev.word ?? ev.section ?? ev.target ?? ev.ua ?? '';
+    $('log').textContent = `${t}  ${ev.type}  ${v}\n` + $('log').textContent.slice(0, 4000);
+  }
+  function listen() {
+    if (es) es.close();
+    $('dot').className = 'on';
+    es = new EventSource('/api/peek-stream?code=' + code + K);
+    es.onerror = () => { if (es && es.readyState === 2) $('dot').className = ''; };
+    es.onmessage = (m) => {
+      const ev = JSON.parse(m.data);
+      logLine(ev);
+      const fresh = Date.now() - ev.t < 5000;
+      switch (ev.type) {
+        case 'connect': $('dot').className = 'live'; break;
+        case 'search.input': $('hQ').textContent = ev.q || '—'; $('peekline').textContent = ev.q ? ev.q + '…' : ''; break;
+        case 'search.submit': $('hQ').textContent = ev.chosen || ev.q; break;
+        case 'article.open':
+          if (['Pagina principale', 'Main Page', 'Statistiche di Wikipedia'].includes(ev.title)) break;
+          $('peekline').textContent = ev.title;
+          $('hTitle').innerHTML = `<div class="t">${esc(ev.title)}</div><div class="d">${esc(ev.description)}</div>` +
+            (ev.image ? `<img src="${esc(ev.image)}" alt="">` : '') + `<div class="ex">${esc(ev.extract)}</div>`;
+          if (fresh) buzz([40, 60, 40]);
+          break;
+        case 'article.scroll': $('hSec').textContent = ev.section; break;
+        case 'word.select': $('hWord').textContent = ev.word; $('peekline').textContent = '«' + ev.word + '»'; if (fresh) buzz(30); break;
+        case 'view.stop': lastView = ev; showOuts(fresh); break;
+      }
+    };
+  }
+  // =============== Force F5: parola vera + istruzione a voce ===============
+  // Le parole force restano solo su questo telefono.
+  let lastView = null;
+  const fwInput = $('fw');
+  try { fwInput.value = localStorage.getItem('lm_force') || ''; } catch {}
+  fwInput.addEventListener('input', () => { try { localStorage.setItem('lm_force', fwInput.value); } catch {} showOuts(false); });
+  const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]/g, "'");
+
+  // Solo istruzioni naturali, che uno spettatore riceve senza contare:
+  // bordi dello schermo (prima/ultima riga), inizio/fine di un paragrafo, parola più lunga di una riga.
+  // Niente "riga 6, parola 3": se la parola non è in un punto naturale, non c'è uscita e si fa scorrere ancora.
+  function computeOuts(lines, words) {
+    const targets = new Map(words.map((w) => [norm(w), w]));
+    const outs = [];
+    const n = lines.length;
+    const longest = (ln) => {
+      let best = 0;
+      ln.w.forEach((w, j) => { if (w.length > ln.w[best].length) best = j; });
+      // vale solo se è davvero la più lunga, senza pari merito
+      return ln.w.filter((w) => w.length === ln.w[best].length).length === 1 ? best : -1;
+    };
+    const add = (w, cost, text) => { const fw = targets.get(norm(w)); if (fw) outs.push({ word: fw, cost, text }); };
+    if (!n) return [];
+
+    const first = lines[0], last = lines[n - 1];
+    add(first.w[0], 0, 'Guarda la prima parola in alto');
+    add(first.w[first.w.length - 1], 1, 'Guarda la riga più in alto: l\'ultima parola');
+    add(last.w[last.w.length - 1], 1, 'Guarda l\'ultima parola in basso');
+    add(last.w[0], 2, 'Guarda la riga più in basso: la prima parola');
+
+    // Paragrafi che iniziano o finiscono sullo schermo (solo primo e secondo: oltre diventa un conteggio).
+    let pStart = 0, pEnd = 0;
+    lines.forEach((ln) => {
+      if (ln.ps && ++pStart <= 2) add(ln.w[0], pStart === 1 ? 1.5 : 3, pStart === 1 ? 'Guarda come inizia il primo paragrafo che vedi: la prima parola' : 'Guarda come inizia il secondo paragrafo: la prima parola');
+      if (ln.pe && ++pEnd <= 2) add(ln.w[ln.w.length - 1], pEnd === 1 ? 2.5 : 3.5, pEnd === 1 ? 'Guarda dove finisce il primo paragrafo: l\'ultima parola' : 'Guarda dove finisce il secondo paragrafo: l\'ultima parola');
+    });
+
+    // Parola più lunga della prima o dell'ultima riga.
+    const lf = longest(first); if (lf >= 0) add(first.w[lf], 4, 'Nella riga più in alto, scegli la parola più lunga');
+    const ll = longest(last); if (ll >= 0) add(last.w[ll], 4.5, 'Nella riga più in basso, scegli la parola più lunga');
+
+    // Per ogni parola force tieni solo l'uscita migliore.
+    const best = new Map();
+    for (const o of outs.sort((a, b) => a.cost - b.cost)) if (!best.has(o.word)) best.set(o.word, o);
+    return [...best.values()];
+  }
+
+  function showOuts(fresh) {
+    const words = fwInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+    if (!lastView) return;
+    if (!words.length) { $('outs').innerHTML = '<div class="none">Inserisci almeno una parola force</div>'; return; }
+    const outs = computeOuts(lastView.lines || [], words);
+    if (!outs.length) {
+      $('outs').innerHTML = '<div class="none">Nessuna parola force sullo schermo: fai scorrere ancora</div>';
+      $('peekline').textContent = '✕';
+      if (fresh) buzz(250);
+      return;
+    }
+    $('outs').innerHTML = outs.map((o) => `<div class="o"><b>${esc(o.word)}</b> — ${esc(o.text)}</div>`).join('');
+    const b = outs[0];
+    $('peekline').textContent = `${b.word} · ${b.text}`;
+    if (fresh) buzz([30, 70, 30]);
+  }
+
+  if (code) listen();
+
+  async function redirect(target) {
+    if (!code) return;
+    await fetch(`/api/redirect?code=${code}&target=${target}${K}`, { method: 'POST' }).catch(() => {});
+  }
+
+  // Reset della connessione: il telefono del mago si scollega e torna pronto per un nuovo pairing.
+  function resetLocal() {
+    if (es) { es.close(); es = null; }
+    code = null;
+    try { sessionStorage.removeItem('lm_code'); } catch {}
+    $('dot').className = '';
+    $('peekline').textContent = '';
+    $('hTitle').innerHTML = '<div class="row">Nessuna cronologia</div>';
+    $('hQ').textContent = $('hSec').textContent = $('hWord').textContent = '—';
+    $('log').textContent = '';
+    lastView = null;
+    $('outs').innerHTML = '<div class="none">Nessuna schermata ricevuta</div>';
+  }
+  $('reset').onclick = () => { resetLocal(); buzz(30); setHist(false); };
+
+  // Icona orologio: alterna tastiera e cronologia (peek), come nella calcolatrice di sistema.
+  function setHist(on) {
+    $('app').classList.toggle('histmode', on);
+    $('icoHist').style.display = on ? 'none' : '';
+    $('icoPad').style.display = on ? '' : 'none';
+  }
+  $('histBtn').onclick = () => setHist(!$('app').classList.contains('histmode'));
+  $('rCur').onclick = () => redirect('current');
+  $('rHome').onclick = () => redirect('home');
+
+  // Schermo sempre acceso.
+  let wl = null;
+  async function wake() { try { if (!wl && navigator.wakeLock) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => (wl = null)); } } catch {} }
+
+  // Scorciatoia "Cronologia" (pressione lunga sull'icona dell'app): apre direttamente il peek.
+  if (location.hash === '#cronologia') setHist(true);
+
+  // PWA: service worker per installazione e apertura senza rete.
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { scope: './' }).catch(() => {});
+
+  render();
+})();
+</script>
+</body>
+</html>

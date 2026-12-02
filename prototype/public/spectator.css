@@ -1,0 +1,26 @@
+/* Aggiunte alla skin vera: overlay di ricerca e sezioni richiudibili (sostituiscono il JS di MediaWiki). */
+#lm-search { position:fixed; inset:0; z-index:1000; background:#fff; display:flex; flex-direction:column; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Lato, Helvetica, Arial, sans-serif; }
+#lm-search[hidden] { display:none; }
+#lm-search .lm-bar { display:flex; align-items:center; gap:4px; height:54px; padding:0 8px 0 4px; background:#fff; box-shadow:0 1px 1px rgba(0,0,0,.08); }
+#lm-search .lm-back { width:44px; height:44px; border:0; background:none; display:grid; place-items:center; color:#202122; padding:0; }
+#lm-search .lm-back svg { width:20px; height:20px; }
+#lm-search .lm-field { flex:1; position:relative; }
+#lm-search input { width:100%; height:36px; border:1px solid #a2a9b1; border-radius:2px; padding:0 34px 0 34px; font-size:16px; color:#202122; background:#fff; outline:none; -webkit-appearance:none; appearance:none; }
+#lm-search input:focus { border-color:#36c; box-shadow:inset 0 0 0 1px #36c; }
+#lm-search input::-webkit-search-cancel-button { display:none; }
+#lm-search .lm-mag { position:absolute; left:9px; top:9px; width:18px; height:18px; color:#72777d; pointer-events:none; }
+#lm-search .lm-clear { position:absolute; right:2px; top:2px; width:32px; height:32px; border:0; background:none; color:#72777d; display:none; place-items:center; }
+#lm-search .lm-clear.on { display:grid; }
+#lm-results { list-style:none; margin:0; padding:0; overflow:auto; flex:1; -webkit-overflow-scrolling:touch; }
+#lm-results li a { display:flex; align-items:center; gap:12px; padding:10px 16px; border-bottom:1px solid #eaecf0; color:#202122; text-decoration:none; }
+#lm-results .lm-th { width:56px; height:56px; flex:none; border-radius:2px; background:#f8f9fa center/cover no-repeat; border:1px solid #eaecf0; display:grid; place-items:center; color:#a2a9b1; }
+#lm-results .lm-t { font-size:16px; line-height:1.3; color:#202122; }
+#lm-results .lm-t b { font-weight:700; }
+#lm-results .lm-d { color:#54595d; font-size:14px; line-height:1.35; margin-top:2px; }
+#lm-results .lm-full { padding:14px 16px; color:#36c; font-size:15px; }
+
+/* Sezioni richiudibili come su Wikipedia mobile */
+.lm-collapsible > .mw-heading2 { cursor:pointer; display:flex; align-items:center; gap:4px; }
+.lm-collapsible > .mw-heading2 .lm-chev { flex:none; width:20px; height:20px; color:#54595d; transition:transform .15s; transform:rotate(-90deg); }
+.lm-collapsible.lm-open > .mw-heading2 .lm-chev { transform:rotate(0); }
+.lm-collapsible:not(.lm-open) > .mw-collapsible-content { display:none; }
