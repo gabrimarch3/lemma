@@ -81,6 +81,10 @@
   #outs .none { color:var(--muted); font-size:14px; padding:6px 0; }
   #notif { display:block; width:100%; margin:12px 0 0; padding:11px; border-radius:22px; border:0; background:var(--key); color:var(--ink); font-size:14px; font-family:inherit; }
   #notif.on { color:var(--green); }
+  /* Finto blocco schermo: tutto nero (su OLED i pixel neri sono spenti) e la parola in grigio in alto. */
+  #lock { position:fixed; inset:0; z-index:100; background:#000; display:none; touch-action:none; cursor:none; }
+  #lock.on { display:block; }
+  #lockWord { position:absolute; top:calc(env(safe-area-inset-top) + 16px); left:24px; right:24px; text-align:center; color:#4a4a4a; font-size:15px; letter-spacing:.3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #log { font-size:11px; color:var(--muted); font-family:ui-monospace, Menlo, monospace; white-space:pre-wrap; margin-top:12px; }
 </style>
 </head>
@@ -98,7 +102,7 @@
       <svg id="icoHist" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>
       <svg id="icoPad" viewBox="0 0 24 24" fill="currentColor" style="display:none"><circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg>
     </button>
-    <button aria-label="Convertitore di unità">
+    <button id="lockBtn" aria-label="Convertitore di unità">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8v3M11 8v4M15 8v3M19 8v2" stroke-linecap="round"/></svg>
     </button>
     <button aria-label="Calcolatrice scientifica">
@@ -149,6 +153,8 @@
     </div>
   </div>
 </div>
+
+<div id="lock"><div id="lockWord"></div></div>
 
 <script src="force.js"></script>
 <script>
@@ -319,17 +325,18 @@
       const fresh = Date.now() - ev.t < 5000;
       switch (ev.type) {
         case 'connect': $('dot').className = 'live'; break;
-        case 'search.input': $('hQ').textContent = ev.q || '—'; $('peekline').textContent = ev.q ? ev.q + '…' : ''; break;
+        case 'search.input': $('hQ').textContent = ev.q || '—'; $('peekline').textContent = ev.q ? ev.q + '…' : ''; lockWord(ev.q || ''); break;
         case 'search.submit': $('hQ').textContent = ev.chosen || ev.q; break;
         case 'article.open':
           if (['Pagina principale', 'Main Page', 'Statistiche di Wikipedia'].includes(ev.title)) break;
           $('peekline').textContent = ev.title;
+          lockWord(ev.title);
           $('hTitle').innerHTML = `<div class="t">${esc(ev.title)}</div><div class="d">${esc(ev.description)}</div>` +
             (ev.image ? `<img src="${esc(ev.image)}" alt="">` : '') + `<div class="ex">${esc(ev.extract)}</div>`;
           if (fresh) buzz([40, 60, 40]);
           break;
         case 'article.scroll': $('hSec').textContent = ev.section; break;
-        case 'word.select': $('hWord').textContent = ev.word; $('peekline').textContent = '«' + ev.word + '»'; if (fresh) buzz(30); break;
+        case 'word.select': $('hWord').textContent = ev.word; $('peekline').textContent = '«' + ev.word + '»'; lockWord(ev.word); if (fresh) buzz(30); break;
         case 'view.stop': lastView = ev; showOuts(fresh); break;
       }
     };
@@ -350,12 +357,14 @@
     if (!outs.length) {
       $('outs').innerHTML = '<div class="none">Nessuna parola force sullo schermo: fai scorrere ancora</div>';
       $('peekline').textContent = '✕';
+      lockWord('✕');
       if (fresh) buzz(250);
       return;
     }
     $('outs').innerHTML = outs.map((o) => `<div class="o"><b>${esc(o.word)}</b> — ${esc(o.text)}</div>`).join('');
     const b = outs[0];
     $('peekline').textContent = `${b.word} · ${b.text}`;
+    lockWord(b.word);
     if (fresh) buzz([30, 70, 30]);
   }
 
@@ -425,6 +434,7 @@
     try { sessionStorage.removeItem('lm_code'); } catch {}
     $('dot').className = '';
     $('peekline').textContent = '';
+    lockWord('');
     $('hTitle').innerHTML = '<div class="row">Nessuna cronologia</div>';
     $('hQ').textContent = $('hSec').textContent = $('hWord').textContent = '—';
     $('log').textContent = '';
@@ -448,6 +458,33 @@
   // Schermo sempre acceso.
   let wl = null;
   async function wake() { try { if (!wl && navigator.wakeLock) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => (wl = null)); } } catch {} }
+
+  // =============== Finto blocco schermo ===============
+  // Icona del righello: lo schermo diventa nero come se fosse spento, con la parola del peek in grigio in alto.
+  // Si sblocca tenendo premuto un punto qualsiasi per circa un secondo.
+  function lockWord(w) { $('lockWord').textContent = w || ''; }
+  const themeMetas = [...document.querySelectorAll('meta[name="theme-color"]')];
+  const isLocked = () => $('lock').classList.contains('on');
+  function lockScreen() {
+    $('lock').classList.add('on');
+    themeMetas.forEach((m) => { m.dataset.c = m.content; m.content = '#000000'; });
+    // Schermo intero: spariscono barra di stato e barra di navigazione.
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
+    wake();
+  }
+  function unlockScreen() {
+    $('lock').classList.remove('on');
+    themeMetas.forEach((m) => { if (m.dataset.c) m.content = m.dataset.c; });
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  $('lockBtn').onclick = lockScreen;
+  let unlockT = null;
+  $('lock').addEventListener('pointerdown', () => { clearTimeout(unlockT); unlockT = setTimeout(() => { unlockScreen(); buzz(20); }, 1000); });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => $('lock').addEventListener(t, () => clearTimeout(unlockT)));
+  $('lock').addEventListener('contextmenu', (e) => e.preventDefault());
+  // Tornando all'app (es. dopo aver premuto il tasto di accensione) lo schermo resta acceso finché è "bloccato".
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && isLocked()) wake(); });
 
   // Scorciatoia "Cronologia" (pressione lunga sull'icona dell'app): apre direttamente il peek.
   if (location.hash === '#cronologia') setHist(true);

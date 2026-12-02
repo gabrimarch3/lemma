@@ -52,6 +52,8 @@ Dopo il deploy:
 
 **Peek a schermo bloccato (notifiche):** nella calcolatrice apri la cronologia e tocca *Attiva notifiche a schermo bloccato*, poi accetta il permesso (una volta sola). Da quel momento, a ogni pairing, quando lo spettatore si ferma su una schermata arriva una notifica con la parola force come titolo e l'istruzione come testo. Le parole force non lasciano il telefono: il server manda solo le righe visibili, il calcolo lo fa il service worker. Se la calcolatrice è aperta e in primo piano la notifica non arriva (il peek è già sullo schermo). Su Samsung, per leggerla dall'Always On Display: *Impostazioni → Schermata di blocco e AOD → Notifiche* su "Dettagli" e AOD attivo; tocca l'icona della notifica sull'AOD per vederne il testo.
 
+**Finto blocco schermo:** nella calcolatrice tocca l'icona del righello. Lo schermo diventa nero, come spento, con la parola del peek in grigio in alto, aggiornata in tempo reale. Per tornare alla calcolatrice tieni premuto un punto qualsiasi per circa un secondo.
+
 Note per la produzione:
 - **HTTPS obbligatorio:** la PWA, la vibrazione e lo schermo sempre acceso funzionano solo in HTTPS.
 - **Sessioni in memoria:** un riavvio del container scollega le sessioni in corso. Usa una sola replica.
