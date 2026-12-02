@@ -51,10 +51,27 @@ function viewPayload(ev) {
 }
 // Solo servizi push reali (Chrome/Android, Firefox, Safari, Edge): il server non contatta altri indirizzi.
 const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[\w-]+\.notify\.windows\.com)$/;
+// Al massimo una notifica ogni PUSH_GAP ms per sessione. Le schermate arrivate nel frattempo non si accumulano:
+// allo scadere parte solo l'ultima. Se le righe utili non sono cambiate, non parte niente.
+const PUSH_GAP = 3000;
 function notifyPerformer(s, ev) {
   if (!s.pushSubs || !s.pushSubs.size) return;
   const payload = viewPayload(ev);
   if (Buffer.byteLength(payload) > 3800) return;
+  s.pushNext = payload;
+  if (s.pushTimer) return;
+  s.pushTimer = setTimeout(() => {
+    s.pushTimer = null;
+    const p = s.pushNext;
+    s.pushNext = null;
+    const sig = p && JSON.stringify(JSON.parse(p).lines);
+    if (!p || sig === s.pushSig || !sessions.has(s.code)) return;
+    s.pushSig = sig;
+    s.pushAt = Date.now();
+    sendPush(s, p);
+  }, Math.max(0, (s.pushAt || 0) + PUSH_GAP - Date.now()));
+}
+function sendPush(s, payload) {
   for (const [endpoint, sub] of s.pushSubs) {
     pusher.send(sub, payload).then((st) => {
       if (st === 404 || st === 410) s.pushSubs.delete(endpoint);
@@ -96,6 +113,7 @@ function getSession(code) {
   return s;
 }
 function closeSession(s) {
+  clearTimeout(s.pushTimer);
   for (const r of [...s.performers, ...s.spectators]) try { r.end(); } catch {}
   sessions.delete(s.code);
 }

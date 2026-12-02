@@ -53,10 +53,14 @@ async function onPush(e) {
     title = outs[0].word;
     body = [outs[0].text, ...outs.slice(1).map((o) => `${o.word} — ${o.text}`)].join('\n');
   }
+  // Stesso contenuto della notifica già presente: aggiornala in silenzio, senza vibrare di nuovo.
+  const prev = (await self.registration.getNotifications({ tag: 'lm-peek' }))[0];
+  const same = !!prev && prev.title === title && prev.body === body;
   await self.registration.showNotification(title, {
     body,
     tag: 'lm-peek',        // ogni nuova schermata sostituisce la precedente
-    renotify: true,        // ...e vibra di nuovo
+    renotify: !same,       // ...e vibra solo se dice qualcosa di nuovo
+    silent: same,
     icon: 'icon-192.png',
     timestamp: d.t || Date.now(),
     vibrate: outs.length ? [30, 70, 30] : [250],
