@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const os = require('os');
+const webpush = require('./webpush');
 
 const PORT = Number(process.env.PORT || 3000);
 const LANG = process.env.WIKI_LANG || 'it';
@@ -25,6 +26,59 @@ const keyOk = (url) => !PERF_KEY || url.searchParams.get('k') === PERF_KEY;
 const COVER_TITLE = 'Statistiche di Wikipedia';
 const COVER_STYLE = (process.env.COVER_STYLE || 'stats').toLowerCase();
 const PUB = path.join(__dirname, 'public');
+
+// Notifiche push per il peek a schermo bloccato. Senza VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY le chiavi vengono
+// generate a ogni avvio: funziona lo stesso (la calcolatrice si re-iscrive al pairing), ma conviene fissarle.
+let vapid = { publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY };
+const VAPID_EPHEMERAL = !vapid.publicKey || !vapid.privateKey;
+if (VAPID_EPHEMERAL) vapid = webpush.generateVapidKeys();
+const pusher = webpush.createSender({ ...vapid, subject: /^https?:/.test(CONTACT) ? CONTACT : 'mailto:' + CONTACT });
+
+// Manda al telefono del mago solo le righe che servono al calcolo dell'uscita (il payload push è limitato a ~4 KB):
+// prima e ultima riga intere, e le prime due righe di inizio/fine paragrafo con la sola parola utile.
+function viewPayload(ev) {
+  const L = ev.lines.filter((l) => l.w.length);
+  const n = L.length;
+  let ps = 0, pe = 0;
+  const lines = [];
+  L.forEach((l, i) => {
+    const edge = i === 0 || i === n - 1;
+    const keepPs = l.ps && ++ps <= 2, keepPe = l.pe && ++pe <= 2;
+    if (edge) lines.push(l);
+    else if (keepPs || keepPe) lines.push({ w: l.w.length > 1 ? [l.w[0], l.w[l.w.length - 1]] : l.w, ps: l.ps, pe: l.pe });
+  });
+  return JSON.stringify({ type: 'view', t: ev.t, lines });
+}
+// Solo servizi push reali (Chrome/Android, Firefox, Safari, Edge): il server non contatta altri indirizzi.
+const PUSH_HOSTS = /^(fcm\.googleapis\.com|android\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[\w-]+\.notify\.windows\.com)$/;
+// Al massimo una notifica ogni PUSH_GAP ms per sessione. Le schermate arrivate nel frattempo non si accumulano:
+// allo scadere parte solo l'ultima. Se le righe utili non sono cambiate, non parte niente.
+const PUSH_GAP = 3000;
+function notifyPerformer(s, ev) {
+  if (!s.pushSubs || !s.pushSubs.size) return;
+  const payload = viewPayload(ev);
+  if (Buffer.byteLength(payload) > 3800) return;
+  s.pushNext = payload;
+  if (s.pushTimer) return;
+  s.pushTimer = setTimeout(() => {
+    s.pushTimer = null;
+    const p = s.pushNext;
+    s.pushNext = null;
+    const sig = p && JSON.stringify(JSON.parse(p).lines);
+    if (!p || sig === s.pushSig || !sessions.has(s.code)) return;
+    s.pushSig = sig;
+    s.pushAt = Date.now();
+    sendPush(s, p);
+  }, Math.max(0, (s.pushAt || 0) + PUSH_GAP - Date.now()));
+}
+function sendPush(s, payload) {
+  for (const [endpoint, sub] of s.pushSubs) {
+    pusher.send(sub, payload).then((st) => {
+      if (st === 404 || st === 410) s.pushSubs.delete(endpoint);
+      else if (st >= 400) console.warn('Push rifiutato dal servizio:', st);
+    }).catch((e) => console.warn('Push non inviato:', e.message));
+  }
+}
 
 // ---------- Sessioni ----------
 // code (6 cifre) -> { code, created, lastSeen, events[], performers:Set<res>, spectators:Set<res>, connected }
@@ -59,6 +113,7 @@ function getSession(code) {
   return s;
 }
 function closeSession(s) {
+  clearTimeout(s.pushTimer);
   for (const r of [...s.performers, ...s.spectators]) try { r.end(); } catch {}
   sessions.delete(s.code);
 }
@@ -403,6 +458,7 @@ const server = http.createServer(async (req, res) => {
         }
       }
       emit(s, ev);
+      if (type === 'view.stop' && ev.lines) notifyPerformer(s, ev);
       return json(res, { ok: true });
     }
 
@@ -424,13 +480,13 @@ const server = http.createServer(async (req, res) => {
     }
     if (p.startsWith(PERF + '/')) {
       const f = p.slice(PERF.length + 1);
-      const files = { 'manifest.webmanifest': 'application/manifest+json', 'sw.js': 'text/javascript', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'icon-maskable.png': 'image/png', 'apple-touch-icon.png': 'image/png' };
+      const files = { 'manifest.webmanifest': 'application/manifest+json', 'sw.js': 'text/javascript', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'icon-maskable.png': 'image/png', 'apple-touch-icon.png': 'image/png', 'force.js': 'text/javascript' };
       if (files[f]) {
         const extra = f === 'sw.js' ? { 'service-worker-allowed': PERF + '/' } : {};
         return send(res, 200, fs.readFileSync(path.join(PUB, 'pwa', f)), files[f], extra);
       }
     }
-    if (p.startsWith('/api/') && ['/api/pair', '/api/peek-stream', '/api/redirect'].includes(p) && !keyOk(url)) {
+    if (p.startsWith('/api/') && ['/api/pair', '/api/peek-stream', '/api/redirect', '/api/push-key', '/api/push-sub', '/api/push-unsub'].includes(p) && !keyOk(url)) {
       return send(res, 403, '', 'text/plain');
     }
 
@@ -449,6 +505,25 @@ const server = http.createServer(async (req, res) => {
       s.performers.add(res);
       res.on('close', () => s.performers.delete(res));
       return;
+    }
+
+    // Iscrizione push della calcolatrice, legata alla sessione corrente.
+    if (p === '/api/push-key') return json(res, { key: pusher.publicKey });
+    if ((p === '/api/push-sub' || p === '/api/push-unsub') && req.method === 'POST') {
+      const s = getSession(url.searchParams.get('code'));
+      const body = await readBody(req);
+      if (!s) return json(res, { ok: false });
+      const endpoint = String(body.endpoint || '');
+      let host = '';
+      try { host = new URL(endpoint).protocol === 'https:' ? new URL(endpoint).hostname : ''; } catch {}
+      if (!PUSH_HOSTS.test(host)) return json(res, { ok: false });
+      s.pushSubs = s.pushSubs || new Map();
+      if (p === '/api/push-unsub') { s.pushSubs.delete(endpoint); return json(res, { ok: true }); }
+      const keys = body.keys || {};
+      if (typeof keys.p256dh !== 'string' || typeof keys.auth !== 'string') return json(res, { ok: false });
+      if (s.pushSubs.size >= 3 && !s.pushSubs.has(endpoint)) s.pushSubs.delete(s.pushSubs.keys().next().value);
+      s.pushSubs.set(endpoint, { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
+      return json(res, { ok: true });
     }
 
     if (p === '/api/redirect' && req.method === 'POST') {
@@ -481,5 +556,6 @@ server.listen(PORT, '0.0.0.0', () => {
     console.log(`  Spettatore (sito copertura): http://${ip}:${PORT}/`);
     console.log(`  Performer (calcolatrice):    http://${ip}:${PORT}${PERF}/`);
   }
+  if (VAPID_EPHEMERAL) console.warn('Nota: VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY non impostate, chiavi push generate per questo avvio (genera chiavi fisse con: node webpush.js).');
   if (!PERF_KEY) console.warn('ATTENZIONE: PERFORMER_KEY non impostata. In produzione impostala, altrimenti chiunque indovini un codice può leggere il peek.');
 });

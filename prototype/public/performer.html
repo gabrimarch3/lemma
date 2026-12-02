@@ -56,9 +56,11 @@
   .k small { font-size:24px; }
 
   /* Cronologia = peek */
-  #hist { display:none; padding:10px 22px 16px; overflow:auto; user-select:text; -webkit-user-select:text; }
+  /* In cronologia il pannello prende esattamente l'altezza della tastiera (misurata) e scorre al suo interno. */
+  #hist { display:none; padding:10px 22px 16px; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain; touch-action:pan-y; user-select:text; -webkit-user-select:text; }
+  .histmode .pad { flex:0 0 auto; height:var(--padh, 62%); min-height:0; display:flex; flex-direction:column; padding:0; }
   .histmode .keys { display:none; }
-  .histmode #hist { display:block; }
+  .histmode #hist { display:block; flex:1; min-height:0; }
   #hist .t { font-size:24px; font-weight:600; margin:4px 0 2px; }
   #hist .d { color:var(--muted); font-size:14px; margin-bottom:8px; }
   #hist img { max-width:100%; max-height:28vh; border-radius:10px; display:block; margin:6px 0; }
@@ -77,6 +79,8 @@
   #outs .o b { color:var(--green); font-weight:600; }
   #outs .o span { display:block; color:var(--muted); font-size:13px; margin-top:2px; }
   #outs .none { color:var(--muted); font-size:14px; padding:6px 0; }
+  #notif { display:block; width:100%; margin:12px 0 0; padding:11px; border-radius:22px; border:0; background:var(--key); color:var(--ink); font-size:14px; font-family:inherit; }
+  #notif.on { color:var(--green); }
   #log { font-size:11px; color:var(--muted); font-family:ui-monospace, Menlo, monospace; white-space:pre-wrap; margin-top:12px; }
 </style>
 </head>
@@ -134,6 +138,7 @@
         <label for="fw">Parole force (separate da virgola)</label>
         <input id="fw" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="es. Roma, imperatore, anno">
         <div id="outs"><div class="none">Nessuna schermata ricevuta</div></div>
+        <button id="notif">Attiva notifiche a schermo bloccato</button>
       </div>
       <div class="acts">
         <button id="rCur">Articolo reale</button>
@@ -145,6 +150,7 @@
   </div>
 </div>
 
+<script src="force.js"></script>
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
@@ -291,6 +297,7 @@
     code = r.code;
     try { sessionStorage.setItem('lm_code', code); } catch {}
     listen();
+    pushSubscribe();
   }
 
   // =============== Peek (cronologia) ===============
@@ -332,50 +339,11 @@
   let lastView = null;
   const fwInput = $('fw');
   try { fwInput.value = localStorage.getItem('lm_force') || ''; } catch {}
-  fwInput.addEventListener('input', () => { try { localStorage.setItem('lm_force', fwInput.value); } catch {} showOuts(false); });
-  const norm = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/['’]/g, "'");
-
-  // Solo istruzioni naturali, che uno spettatore riceve senza contare:
-  // bordi dello schermo (prima/ultima riga), inizio/fine di un paragrafo, parola più lunga di una riga.
-  // Niente "riga 6, parola 3": se la parola non è in un punto naturale, non c'è uscita e si fa scorrere ancora.
-  function computeOuts(lines, words) {
-    const targets = new Map(words.map((w) => [norm(w), w]));
-    const outs = [];
-    const n = lines.length;
-    const longest = (ln) => {
-      let best = 0;
-      ln.w.forEach((w, j) => { if (w.length > ln.w[best].length) best = j; });
-      // vale solo se è davvero la più lunga, senza pari merito
-      return ln.w.filter((w) => w.length === ln.w[best].length).length === 1 ? best : -1;
-    };
-    const add = (w, cost, text) => { const fw = targets.get(norm(w)); if (fw) outs.push({ word: fw, cost, text }); };
-    if (!n) return [];
-
-    const first = lines[0], last = lines[n - 1];
-    add(first.w[0], 0, 'Guarda la prima parola in alto');
-    add(first.w[first.w.length - 1], 1, 'Guarda la riga più in alto: l\'ultima parola');
-    add(last.w[last.w.length - 1], 1, 'Guarda l\'ultima parola in basso');
-    add(last.w[0], 2, 'Guarda la riga più in basso: la prima parola');
-
-    // Paragrafi che iniziano o finiscono sullo schermo (solo primo e secondo: oltre diventa un conteggio).
-    let pStart = 0, pEnd = 0;
-    lines.forEach((ln) => {
-      if (ln.ps && ++pStart <= 2) add(ln.w[0], pStart === 1 ? 1.5 : 3, pStart === 1 ? 'Guarda come inizia il primo paragrafo che vedi: la prima parola' : 'Guarda come inizia il secondo paragrafo: la prima parola');
-      if (ln.pe && ++pEnd <= 2) add(ln.w[ln.w.length - 1], pEnd === 1 ? 2.5 : 3.5, pEnd === 1 ? 'Guarda dove finisce il primo paragrafo: l\'ultima parola' : 'Guarda dove finisce il secondo paragrafo: l\'ultima parola');
-    });
-
-    // Parola più lunga della prima o dell'ultima riga.
-    const lf = longest(first); if (lf >= 0) add(first.w[lf], 4, 'Nella riga più in alto, scegli la parola più lunga');
-    const ll = longest(last); if (ll >= 0) add(last.w[ll], 4.5, 'Nella riga più in basso, scegli la parola più lunga');
-
-    // Per ogni parola force tieni solo l'uscita migliore.
-    const best = new Map();
-    for (const o of outs.sort((a, b) => a.cost - b.cost)) if (!best.has(o.word)) best.set(o.word, o);
-    return [...best.values()];
-  }
+  fwInput.addEventListener('input', () => { try { localStorage.setItem('lm_force', fwInput.value); } catch {} saveForceForSW(); showOuts(false); });
+  const { computeOuts } = window.lemmaForce;
 
   function showOuts(fresh) {
-    const words = fwInput.value.split(',').map((s) => s.trim()).filter(Boolean);
+    const words = window.lemmaForce.parseWords(fwInput.value);
     if (!lastView) return;
     if (!words.length) { $('outs').innerHTML = '<div class="none">Inserisci almeno una parola force</div>'; return; }
     const outs = computeOuts(lastView.lines || [], words);
@@ -391,7 +359,58 @@
     if (fresh) buzz([30, 70, 30]);
   }
 
-  if (code) listen();
+  // =============== Notifiche push (schermo bloccato / Always On Display) ===============
+  // Con lo schermo spento la pagina viene sospesa: il server manda le righe dello schermo come notifica push,
+  // il service worker calcola parola force + istruzione con le parole salvate qui sotto (che non lasciano il telefono).
+  const PUSH_OK = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+  function saveForceForSW() {
+    if (!('caches' in window)) return;
+    caches.open('lm-data').then((c) => c.put('force', new Response(fwInput.value))).catch(() => {});
+  }
+  const b64u = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const fromB64u = (s) => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  function notifUi() {
+    const b = $('notif');
+    if (!PUSH_OK) { b.textContent = 'Notifiche non supportate da questo browser'; b.disabled = true; return; }
+    const p = Notification.permission;
+    b.className = p === 'granted' ? 'on' : '';
+    b.textContent = p === 'granted' ? (code ? 'Notifiche a schermo bloccato attive ✓' : 'Notifiche pronte: si attivano col collegamento')
+      : p === 'denied' ? 'Notifiche bloccate: abilitale nelle impostazioni dell\'app' : 'Attiva notifiche a schermo bloccato';
+  }
+  async function pushSubscribe() {
+    if (!PUSH_OK || !code || Notification.permission !== 'granted') return notifUi();
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const { key } = await fetch('/api/push-key?v=1' + K).then((x) => x.json());
+      if (!key) return;
+      let sub = await reg.pushManager.getSubscription();
+      // Se il server ha cambiato chiavi VAPID, la vecchia iscrizione non vale più.
+      if (sub && (!sub.options.applicationServerKey || b64u(sub.options.applicationServerKey) !== key)) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(key) });
+      await fetch(`/api/push-sub?code=${code}${K}`, { method: 'POST', body: JSON.stringify(sub) });
+    } catch (e) { logLine({ t: Date.now(), type: 'push.error', q: String(e && e.message || e) }); }
+    notifUi();
+  }
+  function pushUnsubscribe(oldCode) {
+    if (!oldCode || !PUSH_OK) return;
+    navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((sub) => {
+      if (sub) fetch(`/api/push-unsub?code=${oldCode}${K}`, { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+    }).catch(() => {});
+  }
+  $('notif').onclick = async () => {
+    if (!PUSH_OK) return;
+    if (Notification.permission === 'default') await Notification.requestPermission();
+    pushSubscribe();
+  };
+  // Quando la calcolatrice torna in primo piano, la notifica del peek sparisce dalla tendina.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !PUSH_OK) return;
+    navigator.serviceWorker.ready.then((r) => r.getNotifications({ tag: 'lm-peek' })).then((ns) => ns.forEach((n) => n.close())).catch(() => {});
+  });
+  saveForceForSW();
+  notifUi();
+
+  if (code) { listen(); pushSubscribe(); }
 
   async function redirect(target) {
     if (!code) return;
@@ -401,6 +420,7 @@
   // Reset della connessione: il telefono del mago si scollega e torna pronto per un nuovo pairing.
   function resetLocal() {
     if (es) { es.close(); es = null; }
+    pushUnsubscribe(code);
     code = null;
     try { sessionStorage.removeItem('lm_code'); } catch {}
     $('dot').className = '';
@@ -410,11 +430,13 @@
     $('log').textContent = '';
     lastView = null;
     $('outs').innerHTML = '<div class="none">Nessuna schermata ricevuta</div>';
+    notifUi();
   }
   $('reset').onclick = () => { resetLocal(); buzz(30); setHist(false); };
 
   // Icona orologio: alterna tastiera e cronologia (peek), come nella calcolatrice di sistema.
   function setHist(on) {
+    if (on && !$('app').classList.contains('histmode')) $('app').style.setProperty('--padh', $('pad').offsetHeight + 'px');
     $('app').classList.toggle('histmode', on);
     $('icoHist').style.display = on ? 'none' : '';
     $('icoPad').style.display = on ? '' : 'none';

@@ -1,15 +1,18 @@
 // Service worker della PWA "Calcolatrice".
 // Tiene in cache solo l'interfaccia (così l'app si apre anche senza rete come una calcolatrice normale).
 // Le chiamate /api/ non passano mai dalla cache.
-const CACHE = 'calc-v1';
-const SHELL = ['./', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
+importScripts('force.js');
+
+const CACHE = 'calc-v2';
+const DATA = 'lm-data'; // parole force salvate dalla calcolatrice: non va mai cancellata
+const SHELL = ['./', 'force.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== DATA).map((k) => caches.delete(k)))).then(() => self.clients.claim())
   );
 });
 self.addEventListener('fetch', (e) => {
@@ -21,4 +24,56 @@ self.addEventListener('fetch', (e) => {
       .then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
+});
+
+// ---------- Peek a schermo bloccato ----------
+// Il server manda le righe visibili sullo schermo dello spettatore; qui si calcola parola force + istruzione
+// con le parole salvate sul telefono, e si mostra una notifica (visibile su schermata di blocco e AOD).
+async function forceWords() {
+  try {
+    const r = await (await caches.open(DATA)).match('force');
+    return r ? self.lemmaForce.parseWords(await r.text()) : [];
+  } catch { return []; }
+}
+
+async function onPush(e) {
+  let d = null;
+  try { d = e.data && e.data.json(); } catch {}
+  if (!d || d.type !== 'view') return;
+  // Calcolatrice aperta e visibile: il peek è già sullo schermo, niente notifica.
+  const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  if (wins.some((c) => c.visibilityState === 'visible')) return;
+
+  const words = await forceWords();
+  const outs = words.length ? self.lemmaForce.computeOuts(d.lines, words) : [];
+  let title, body;
+  if (!words.length) { title = '✕'; body = 'Nessuna parola force impostata'; }
+  else if (!outs.length) { title = '✕'; body = 'Fai scorrere ancora'; }
+  else {
+    title = outs[0].word;
+    body = [outs[0].text, ...outs.slice(1).map((o) => `${o.word} — ${o.text}`)].join('\n');
+  }
+  // Stesso contenuto della notifica già presente: aggiornala in silenzio, senza vibrare di nuovo.
+  const prev = (await self.registration.getNotifications({ tag: 'lm-peek' }))[0];
+  const same = !!prev && prev.title === title && prev.body === body;
+  await self.registration.showNotification(title, {
+    body,
+    tag: 'lm-peek',        // ogni nuova schermata sostituisce la precedente
+    renotify: !same,       // ...e vibra solo se dice qualcosa di nuovo
+    silent: same,
+    icon: 'icon-192.png',
+    timestamp: d.t || Date.now(),
+    vibrate: outs.length ? [30, 70, 30] : [250],
+    data: { url: './#cronologia' },
+  });
+}
+self.addEventListener('push', (e) => e.waitUntil(onPush(e)));
+
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (wins.length) return wins[0].focus();
+    return self.clients.openWindow(e.notification.data && e.notification.data.url || './');
+  })());
 });
