@@ -160,7 +160,8 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
-  const K = window.__pk ? '&k=' + encodeURIComponent(window.__pk) : '';
+  // Accesso scaduto o dispositivo sbloccato dall'admin: si torna alla pagina di login.
+  const authCheck = (x) => { if (x.status === 401) location.reload(); return x; };
 
   // =============== Calcolatrice ===============
   // Espressione interna: cifre, '.', + - * /, ( ), %   — visualizzata con , × ÷ − e separatori delle migliaia.
@@ -297,7 +298,7 @@
   async function tryPair(num) {
     const d = String(num || '').replace(/\D/g, '');
     if (d.length !== 8 || d[0] !== '6') return;
-    const r = await fetch('/api/pair?n=' + d + K).then((x) => x.json()).catch(() => ({}));
+    const r = await fetch('/api/pair?n=' + d).then(authCheck).then((x) => x.json()).catch(() => ({}));
     if (!r.ok || r.code === code) return;
     resetLocal();
     code = r.code;
@@ -317,7 +318,7 @@
   function listen() {
     if (es) es.close();
     $('dot').className = 'on';
-    es = new EventSource('/api/peek-stream?code=' + code + K);
+    es = new EventSource('/api/peek-stream?code=' + code);
     es.onerror = () => { if (es && es.readyState === 2) $('dot').className = ''; };
     es.onmessage = (m) => {
       const ev = JSON.parse(m.data);
@@ -390,20 +391,20 @@
     if (!PUSH_OK || !code || Notification.permission !== 'granted') return notifUi();
     try {
       const reg = await navigator.serviceWorker.ready;
-      const { key } = await fetch('/api/push-key?v=1' + K).then((x) => x.json());
+      const { key } = await fetch('/api/push-key?v=1').then((x) => x.json());
       if (!key) return;
       let sub = await reg.pushManager.getSubscription();
       // Se il server ha cambiato chiavi VAPID, la vecchia iscrizione non vale più.
       if (sub && (!sub.options.applicationServerKey || b64u(sub.options.applicationServerKey) !== key)) { await sub.unsubscribe(); sub = null; }
       if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromB64u(key) });
-      await fetch(`/api/push-sub?code=${code}${K}`, { method: 'POST', body: JSON.stringify(sub) });
+      await fetch(`/api/push-sub?code=${code}`, { method: 'POST', body: JSON.stringify(sub) });
     } catch (e) { logLine({ t: Date.now(), type: 'push.error', q: String(e && e.message || e) }); }
     notifUi();
   }
   function pushUnsubscribe(oldCode) {
     if (!oldCode || !PUSH_OK) return;
     navigator.serviceWorker.ready.then((r) => r.pushManager.getSubscription()).then((sub) => {
-      if (sub) fetch(`/api/push-unsub?code=${oldCode}${K}`, { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
+      if (sub) fetch(`/api/push-unsub?code=${oldCode}`, { method: 'POST', body: JSON.stringify({ endpoint: sub.endpoint }) }).catch(() => {});
     }).catch(() => {});
   }
   $('notif').onclick = async () => {
@@ -423,7 +424,7 @@
 
   async function redirect(target) {
     if (!code) return;
-    await fetch(`/api/redirect?code=${code}&target=${target}${K}`, { method: 'POST' }).catch(() => {});
+    await fetch(`/api/redirect?code=${code}&target=${target}`, { method: 'POST' }).catch(() => {});
   }
 
   // Reset della connessione: il telefono del mago si scollega e torna pronto per un nuovo pairing.

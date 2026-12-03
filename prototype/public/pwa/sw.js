@@ -3,7 +3,7 @@
 // Le chiamate /api/ non passano mai dalla cache.
 importScripts('force.js');
 
-const CACHE = 'calc-v2';
+const CACHE = 'calc-v3';
 const DATA = 'lm-data'; // parole force salvate dalla calcolatrice: non va mai cancellata
 const SHELL = ['./', 'force.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 
@@ -21,7 +21,7 @@ self.addEventListener('fetch', (e) => {
   // Rete prima (per avere sempre l'ultima versione), cache se offline.
   e.respondWith(
     fetch(e.request)
-      .then((r) => { if (r.ok) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })
+      .then((r) => { if (r.ok && !r.headers.get('x-lm-login')) { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); } return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });

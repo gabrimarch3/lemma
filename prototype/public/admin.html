@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Admin — {{PRODUCT}}</title>
+<style>
+  * { box-sizing:border-box; }
+  body { margin:0; background:#f4f5f8; color:#1d2230; font:15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  header { background:#141826; color:#fff; padding:14px 20px; display:flex; align-items:center; gap:12px; }
+  header b { font-size:17px; }
+  header .sp { flex:1; }
+  header button { background:transparent; color:#c9cde0; border:1px solid #39405a; }
+  main { max-width:980px; margin:0 auto; padding:24px 16px 60px; }
+  .card { background:#fff; border:1px solid #e2e5ee; border-radius:14px; padding:18px; margin-bottom:16px; }
+  h2 { font-size:17px; margin:0 0 12px; }
+  input, textarea { font:inherit; padding:9px 11px; border:1px solid #cfd4e2; border-radius:9px; width:100%; }
+  textarea { min-height:38px; resize:vertical; }
+  .row { display:grid; grid-template-columns:1fr 1fr 1.4fr auto; gap:10px; align-items:end; }
+  @media (max-width:760px) { .row { grid-template-columns:1fr; } }
+  label { font-size:12.5px; color:#5d6479; display:block; margin-bottom:4px; }
+  button { font:inherit; font-weight:600; padding:9px 14px; border-radius:9px; border:1px solid #cfd4e2; background:#fff; cursor:pointer; white-space:nowrap; }
+  button.primary { background:#2f6fde; color:#fff; border-color:#2f6fde; }
+  button.danger { color:#c0392b; }
+  button.link { border:0; padding:2px 6px; color:#2f6fde; background:none; font-weight:500; }
+  .acc { display:grid; grid-template-columns:1fr auto; gap:6px 16px; }
+  .acc .who b { font-size:16px; }
+  .muted { color:#6b7287; font-size:13px; }
+  .tag { display:inline-block; font-size:12px; padding:1px 8px; border-radius:99px; background:#eef1f7; color:#4a5168; margin-left:6px; }
+  .tag.red { background:#fdecea; color:#b03a2e; }
+  .tag.amber { background:#fff4dc; color:#8a6100; }
+  .tag.green { background:#e6f6ea; color:#1d7a3a; }
+  .acts { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; align-items:start; }
+  .devs { grid-column:1 / -1; font-size:13.5px; }
+  .devs div { display:flex; gap:8px; align-items:center; padding:4px 0; border-top:1px dashed #e6e8f0; }
+  .devs span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#4a5168; }
+  .stepper { display:inline-flex; align-items:center; gap:4px; }
+  .stepper button { padding:2px 9px; }
+  dialog { border:0; border-radius:16px; padding:22px; max-width:440px; width:calc(100% - 32px); box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background:rgba(10,12,20,.45); }
+  dialog pre { background:#f4f5f8; padding:12px; border-radius:10px; white-space:pre-wrap; font:14px/1.5 ui-monospace, Menlo, monospace; }
+  .pw { font:600 22px ui-monospace, Menlo, monospace; letter-spacing:1px; }
+  #login { max-width:380px; margin:12vh auto; }
+  .err { color:#c0392b; min-height:1.4em; margin-top:8px; }
+  .search { margin-bottom:12px; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header><b>{{PRODUCT}} · Admin</b><span class="sp"></span><span class="muted" id="count"></span><button id="out" class="hidden">Esci</button></header>
+
+<form id="login" class="card hidden">
+  <h2>Accesso amministratore</h2>
+  <label for="key">Chiave admin (ADMIN_KEY)</label>
+  <input id="key" type="password" autocomplete="current-password" required>
+  <button class="primary" style="margin-top:12px;width:100%">Entra</button>
+  <div class="err" id="lerr"></div>
+</form>
+
+<main id="app" class="hidden">
+  <form class="card" id="create">
+    <h2>Nuovo cliente</h2>
+    <div class="row">
+      <div><label>Nome utente o email *</label><input id="cUser" required autocapitalize="none"></div>
+      <div><label>Nome</label><input id="cName"></div>
+      <div><label>Note (pagamento, contatto…)</label><input id="cNotes"></div>
+      <button class="primary">Crea e genera password</button>
+    </div>
+    <div class="err" id="cerr"></div>
+  </form>
+
+  <input class="search" id="q" placeholder="Cerca per nome utente, nome o note…">
+  <div id="list"></div>
+</main>
+
+<dialog id="dlg">
+  <h2 id="dTitle">Credenziali</h2>
+  <p class="muted">La password si vede solo ora. Copia il messaggio e mandalo al cliente.</p>
+  <div class="pw" id="dPw"></div>
+  <pre id="dMsg"></pre>
+  <div style="display:flex;gap:8px;justify-content:flex-end">
+    <button id="dCopy" class="primary">Copia messaggio</button>
+    <button id="dClose">Chiudi</button>
+  </div>
+</dialog>
+
+<script>
+(() => {
+  const APP_URL = {{APP_URL}};
+  const PRODUCT = {{PRODUCT_JSON}};
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const when = (t) => (t ? new Date(t).toLocaleString('it-IT', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+  let accounts = [];
+
+  async function api(path, body) {
+    const r = await fetch('/api/admin/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body || {}) });
+    if (r.status === 401) { show(false); throw new Error('auth'); }
+    return r.json();
+  }
+  function show(logged) {
+    $('login').classList.toggle('hidden', logged);
+    $('app').classList.toggle('hidden', !logged);
+    $('out').classList.toggle('hidden', !logged);
+  }
+  async function load() {
+    const r = await api('list');
+    accounts = r.accounts || [];
+    render();
+  }
+  function device(ua) {
+    const m = String(ua).match(/\(([^)]+)\)/);
+    return m ? m[1] : ua || 'sconosciuto';
+  }
+  function render() {
+    const q = $('q').value.trim().toLowerCase();
+    const list = accounts
+      .filter((a) => !q || [a.user, a.name, a.notes].some((x) => String(x || '').toLowerCase().includes(q)))
+      .sort((a, b) => b.created - a.created);
+    $('count').textContent = accounts.length + ' account';
+    $('list').innerHTML = list.map((a) => `
+      <div class="card acc" data-id="${a.id}">
+        <div class="who">
+          <b>${esc(a.user)}</b>${a.name ? ' · ' + esc(a.name) : ''}
+          ${a.disabled ? '<span class="tag red">disattivato</span>' : ''}
+          ${a.mustChange ? '<span class="tag amber">password da cambiare</span>' : ''}
+          ${!a.disabled && a.devices.length ? '<span class="tag green">attivo</span>' : ''}
+          <div class="muted">Creato il ${when(a.created)}${a.notes ? ' · ' + esc(a.notes) : ''}</div>
+        </div>
+        <div class="acts">
+          <span class="stepper muted">Dispositivi ${a.devices.length}/${a.maxDevices}
+            <button data-act="dec" title="Un dispositivo in meno">−</button><button data-act="inc" title="Dispositivo aggiuntivo">+</button></span>
+          <button data-act="pw">Nuova password</button>
+          <button data-act="notes">Note</button>
+          <button data-act="toggle">${a.disabled ? 'Riattiva' : 'Disattiva'}</button>
+          <button data-act="del" class="danger">Elimina</button>
+        </div>
+        <div class="devs">${a.devices.map((d) => `<div><span title="${esc(d.ua)}">📱 ${esc(device(d.ua))}</span><span class="muted" style="flex:none">aggiunto ${when(d.added)} · ultimo uso ${when(d.lastSeen)}</span><button class="link" data-act="unbind" data-dev="${d.id}">Sblocca</button></div>`).join('') || '<div><span class="muted">Nessun dispositivo collegato: il primo accesso lo collegherà.</span></div>'}</div>
+      </div>`).join('') || '<p class="muted">Nessun account.</p>';
+  }
+  function credentials(a, password, title) {
+    $('dTitle').textContent = title;
+    $('dPw').textContent = password;
+    $('dMsg').textContent =
+`Ciao${a.name ? ' ' + a.name : ''}! Ecco il tuo accesso a ${PRODUCT}.
+
+Apri dal telefono (Chrome): ${APP_URL}
+Nome utente: ${a.user}
+Password: ${password}
+
+Al primo accesso ti chiederà di scegliere una password tua. L'account si collega al telefono da cui entri: poi aggiungilo alla schermata Home dal menu ⋮ → Installa app.`;
+    $('dlg').showModal();
+  }
+  $('dCopy').onclick = () => navigator.clipboard.writeText($('dMsg').textContent).then(() => { $('dCopy').textContent = 'Copiato ✓'; setTimeout(() => ($('dCopy').textContent = 'Copia messaggio'), 1500); });
+  $('dClose').onclick = () => $('dlg').close();
+
+  $('list').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-act]');
+    if (!b) return;
+    const id = b.closest('.acc').dataset.id;
+    const a = accounts.find((x) => x.id === id);
+    const act = b.dataset.act;
+    let r;
+    if (act === 'inc' || act === 'dec') r = await api('update', { id, maxDevices: a.maxDevices + (act === 'inc' ? 1 : -1) });
+    else if (act === 'toggle') r = await api('update', { id, disabled: !a.disabled });
+    else if (act === 'notes') { const n = prompt('Note', a.notes || ''); if (n === null) return; r = await api('update', { id, notes: n }); }
+    else if (act === 'unbind') { if (!confirm('Sbloccare questo dispositivo? Il cliente dovrà rifare l’accesso dal nuovo telefono.')) return; r = await api('unbind', { id, device: b.dataset.dev }); }
+    else if (act === 'pw') { if (!confirm('Generare una nuova password temporanea? Quella attuale smette di funzionare.')) return; r = await api('password', { id }); if (r.password) credentials(r.account, r.password, 'Nuova password'); }
+    else if (act === 'del') { if (!confirm(`Eliminare definitivamente ${a.user}?`)) return; r = await api('delete', { id }); }
+    if (r && r.error) alert(r.error);
+    load();
+  });
+  $('q').addEventListener('input', render);
+
+  $('create').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('cerr').textContent = '';
+    const r = await api('create', { user: $('cUser').value, name: $('cName').value, notes: $('cNotes').value });
+    if (r.error) { $('cerr').textContent = r.error; return; }
+    $('create').reset();
+    credentials(r.account, r.password, 'Account creato');
+    load();
+  });
+
+  $('login').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('lerr').textContent = '';
+    const r = await fetch('/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: $('key').value }) }).then((x) => x.json()).catch(() => ({}));
+    if (!r.ok) { $('lerr').textContent = r.error || 'Chiave errata.'; return; }
+    $('key').value = '';
+    show(true);
+    load();
+  });
+  $('out').onclick = async () => { await fetch('/api/admin/logout', { method: 'POST' }); show(false); };
+
+  api('list').then((r) => { show(true); accounts = r.accounts || []; render(); }).catch(() => {});
+})();
+</script>
+</body>
+</html>

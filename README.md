@@ -27,11 +27,15 @@ prototype/
 ## Avvio in locale
 
 ```bash
-LEMMA_CONTACT=tua-email-dedicata PERFORMER_KEY=una-chiave-lunga node prototype/server.js
+LEMMA_CONTACT=tua-email-dedicata ADMIN_KEY=una-chiave-lunga node prototype/server.js
 ```
 
 - Spettatore: `http://IP-DEL-COMPUTER:3000/`
-- Mago: `http://IP-DEL-COMPUTER:3000/p/`
+- Mago (calcolatrice, con login): `http://IP-DEL-COMPUTER:3000/app/`
+- Pagina di vendita: `http://IP-DEL-COMPUTER:3000/vendita`
+- Pannello clienti: `http://IP-DEL-COMPUTER:3000/admin/`
+
+In locale, senza `APP_HOST`, tutto risponde sullo stesso indirizzo. Gli account finiscono in `prototype/data/` (ignorata da git).
 
 ## Deploy su Dokploy
 
@@ -39,16 +43,25 @@ LEMMA_CONTACT=tua-email-dedicata PERFORMER_KEY=una-chiave-lunga node prototype/s
 2. **Build Type:** `Dockerfile`. Percorso `Dockerfile`, contesto `.`.
 3. **Environment**, dal file `.env.example`:
    - `LEMMA_CONTACT`: obbligatoria, email dedicata dichiarata a Wikimedia.
-   - `PERFORMER_KEY`: una stringa lunga e casuale, da generare per esempio con `openssl rand -hex 24`.
-   - `PERFORMER_PATH`: facoltativa, cambia `/p/` con un percorso meno ovvio.
+   - `APP_HOST`: il dominio di vendita (es. `lemma-magic.com`), **diverso** da quello di copertura.
+   - `ADMIN_KEY`: chiave del pannello clienti, stringa lunga e casuale (`openssl rand -hex 24`).
+   - `APP_SECRET`: facoltativa, firma i cookie di accesso. Se manca viene generata e salvata nel volume.
+   - `PRODUCT_NAME`, `SALES_PRICE`, `SALES_DEVICE_PRICE`, `SALES_CONTACT_URL`: nome, prezzi e link del pulsante "Acquista" (mailto:, WhatsApp `https://wa.me/39…`, Instagram).
    - `WIKI_LANG`: `it` (default) o `en`.
    - `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`: chiavi per le notifiche push del peek. Generale una volta con `node prototype/webpush.js`. Se mancano vengono rigenerate a ogni avvio: funziona lo stesso, perché la calcolatrice si re-iscrive al pairing.
-4. **Domains:** aggiungi il dominio, *Container Port* `3000`, HTTPS attivo con Let's Encrypt.
-5. **Deploy.** L'immagine ha un healthcheck su `/healthz`.
+4. **Volume:** in *Advanced → Volumes* monta un volume persistente su `/data`. Lì ci sono gli account dei clienti: senza volume si perdono a ogni deploy.
+5. **Domains:** aggiungi **entrambi** i domini (copertura e vendita) alla stessa applicazione, *Container Port* `3000`, HTTPS attivo con Let's Encrypt. Il server distingue i due domini dall'indirizzo richiesto.
+6. **Deploy.** L'immagine ha un healthcheck su `/healthz`.
 
 Dopo il deploy:
-- **Spettatore:** `https://tuodominio/`, cioè la pagina "Statistiche di Wikipedia" con il numero da leggere ad alta voce.
-- **Mago:** apri `https://tuodominio/p/` (o il tuo `PERFORMER_PATH`) con Chrome su Android, poi menu ⋮ e *Installa app*. Sulla home compare "Calcolatrice" con un'icona generica e si apre a tutto schermo come un'app.
+- **Spettatore:** `https://dominio-copertura/`, il sito di statistiche con il numero da leggere ad alta voce. Su questo dominio non c'è nessun percorso del mago.
+- **Vendita:** `https://dominio-vendita/`, la pagina di presentazione con i pulsanti "Acquista".
+- **Clienti:** `https://dominio-vendita/admin/`, entra con `ADMIN_KEY`. Da qui:
+  - *Crea e genera password*: crea l'account e mostra una password temporanea, con il messaggio pronto da copiare e mandare al cliente;
+  - *Dispositivi + / −*: un dispositivo aggiuntivo pagato;
+  - *Sblocca*: il cliente ha cambiato telefono o cancellato i dati del browser;
+  - *Nuova password*, *Disattiva*, *Elimina*.
+- **Mago:** il cliente apre `https://dominio-vendita/app/` con Chrome su Android, entra con le credenziali, sceglie la sua password e poi installa l'app dal menu ⋮ → *Installa app*. Sulla home compare "Calcolatrice". L'account resta legato a quel browser: un secondo telefono viene rifiutato finché non aggiungi un dispositivo o sblocchi il vecchio.
 
 **Peek a schermo bloccato (notifiche):** nella calcolatrice apri la cronologia e tocca *Attiva notifiche a schermo bloccato*, poi accetta il permesso (una volta sola). Da quel momento, a ogni pairing, quando lo spettatore si ferma su una schermata arriva una notifica con la parola force come titolo e l'istruzione come testo. Le parole force non lasciano il telefono: il server manda solo le righe visibili, il calcolo lo fa il service worker. Se la calcolatrice è aperta e in primo piano la notifica non arriva (il peek è già sullo schermo). Su Samsung, per leggerla dall'Always On Display: *Impostazioni → Schermata di blocco e AOD → Notifiche* su "Dettagli" e AOD attivo; tocca l'icona della notifica sull'AOD per vederne il testo.
 
