@@ -217,11 +217,14 @@ async function articleCount() {
   } catch {}
   return liveArticles.n;
 }
-// Indirizzo pubblico del sito (per canonical e sitemap). PUBLIC_URL ha la precedenza sull'header Host.
+// Indirizzo pubblico del sito (per canonical, sitemap e link nei messaggi).
+// Sul dominio di vendita vale sempre APP_HOST; PUBLIC_URL riguarda solo il sito di copertura.
 function baseUrl(req) {
+  const proto = req.headers['x-forwarded-proto'] === 'http' ? 'http' : 'https';
+  if (APP_HOST && hostOf(req) === APP_HOST) return `${proto}://${APP_HOST}`;
   if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
-  const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
-  return `${proto}://${String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').replace(/[^\w.:-]/g, '')}`;
+  const scheme = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+  return `${scheme}://${String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').replace(/[^\w.:-]/g, '')}`;
 }
 const NOINDEX = { 'x-robots-tag': 'noindex, nofollow' };
 
