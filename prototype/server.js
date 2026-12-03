@@ -418,6 +418,14 @@ async function handleApp(req, res, url, p, ck) {
     return true;
   }
 
+  // Font della pagina di vendita (ospitati qui: nessuna richiesta a servizi esterni).
+  if (/^\/assets\/fonts\/[\w-]+\.woff2$/.test(p)) {
+    const f = path.join(PUB, p);
+    if (!fs.existsSync(f)) return false;
+    send(res, 200, fs.readFileSync(f), 'font/woff2', { 'cache-control': 'public, max-age=31536000, immutable' });
+    return true;
+  }
+
   // ---- Calcolatrice (PWA) ----
   if (p === '/app') { send(res, 301, '', undefined, { location: '/app/' }); return true; }
   if (p === '/app/') {
