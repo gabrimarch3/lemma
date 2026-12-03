@@ -51,12 +51,13 @@
 (() => {
   const T = {{I18N}};
   const NEXT = {{NEXT}};
+  const MODE = {{MODE}};
   const $ = (id) => document.getElementById(id);
   let needNew = false;
   $('f').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('err').textContent = '';
-    const body = { user: $('user').value, pass: $('pass').value };
+    const body = { user: $('user').value, pass: $('pass').value, mode: MODE };
     if (needNew) {
       if ($('np').value !== $('np2').value) { $('err').textContent = T.mismatch; return; }
       body.newPass = $('np').value;

@@ -1,0 +1,30 @@
+<!-- Conferma prima di aprire la calcolatrice da un browser non ancora attivato (inserito in area e guida). -->
+<dialog id="act" class="act" data-state="{{ACT_STATE}}">
+  <div class="act-free">
+    <h2 class="h3">{{t:act.free.title}}</h2>
+    <p>{{t:act.free.text}}</p>
+    <div class="act-btns"><button type="button" class="outline" data-close>{{t:act.cancel}}</button><a class="btn primary" href="/app/">{{t:act.free.ok}}</a></div>
+  </div>
+  <div class="act-full">
+    <h2 class="h3">{{t:act.full.title}}</h2>
+    <p>{{t:act.full.text}}</p>
+    <div class="act-btns"><button type="button" class="outline" data-close>{{t:act.close}}</button><a class="btn primary" href="{{CONTACT_URL}}">{{t:act.full.ok}}</a></div>
+  </div>
+</dialog>
+<style>
+  .act { border:0; border-radius:20px; padding:28px; max-width:440px; width:calc(100% - 32px); box-shadow:0 30px 80px -20px rgba(14,17,22,.4); color:var(--ink); }
+  .act::backdrop { background:rgba(14,17,22,.45); }
+  .act p { color:var(--mute); margin-top:10px; font-size:15.5px; }
+  .act-btns { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:24px; }
+  .act-btns .btn { min-height:44px; font-size:15px; }
+  .act[data-state="free"] .act-full, .act[data-state="full"] .act-free { display:none; }
+</style>
+<script>
+(() => {
+  const d = document.getElementById('act');
+  if (d.dataset.state === 'active' || typeof d.showModal !== 'function') return;
+  document.querySelectorAll('a[href="/app/"]:not(.act a)').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); d.showModal(); }));
+  d.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => d.close()));
+  d.addEventListener('click', (e) => { if (e.target === d) d.close(); });
+})();
+</script>

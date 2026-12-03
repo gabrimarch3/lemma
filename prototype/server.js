@@ -414,9 +414,12 @@ function deviceLabel(ua) {
   return [os, br].filter(Boolean).join(' · ') || '—';
 }
 
+// Login: per l'area personale controlla solo le credenziali; per la calcolatrice attiva anche il dispositivo.
 function sendLogin(req, res, url, ck, next) {
-  const vars = { ...pageVars(req), NEXT: JSON.stringify(next) };
-  send(res, 200, i18n.render(tpl('login.html'), i18n.pick(url, ck, req), vars, salesParams), undefined, { 'x-lm-login': '1' });
+  const mode = next.startsWith('/area') ? 'area' : 'app';
+  const vars = { ...pageVars(req), NEXT: JSON.stringify(next), MODE: JSON.stringify(mode) };
+  const html = mode === 'area' ? tpl('login.html').replace('{{t:login.device}}', '{{t:login.areaNote}}') : tpl('login.html');
+  send(res, 200, i18n.render(html, i18n.pick(url, ck, req), vars, salesParams), undefined, { 'x-lm-login': '1' });
 }
 
 // Ritorna true se la richiesta è stata gestita.
@@ -459,11 +462,16 @@ async function handleApp(req, res, url, p, ck) {
   // Area personale e guida al metodo: solo per chi ha fatto l'accesso.
   if (p === '/area' || p === '/area/guida') { send(res, 301, '', undefined, { location: p + '/' }); return true; }
   if (p === '/area/' || p === '/area/guida/') {
-    const acct = accounts.authenticate(ck.lms);
+    // Vale l'accesso dell'area (cookie lma) oppure quello della calcolatrice su questo telefono.
+    const acct = accounts.authArea(ck.lma) || accounts.authenticate(ck.lms);
     if (!acct) { sendLogin(req, res, url, ck, p); return true; }
     const lang = i18n.pick(url, ck, req);
     const name = acct.name || acct.user;
-    const params = { ...salesParams, name };
+    const current = accounts.activeDevice(acct, ck.lms);
+    const used = acct.devices.length;
+    const params = { ...salesParams, name, used, max: acct.maxDevices };
+    // Pulsanti "Apri la calcolatrice": se questo browser non è ancora attivato chiedono conferma.
+    const activate = tpl('activate.html').replace('{{ACT_STATE}}', current ? 'active' : used >= acct.maxDevices ? 'full' : 'free');
     if (p === '/area/guida/') {
       const base = baseUrl(req);
       const cover = COVER_URL || (APP_HOST ? '' : base);
@@ -477,10 +485,9 @@ async function handleApp(req, res, url, p, ck) {
       const gf = path.join(__dirname, 'guide', lang + '.html');
       const guide = fs.readFileSync(fs.existsSync(gf) ? gf : path.join(__dirname, 'guide', i18n.DEFAULT + '.html'), 'utf8')
         .replace(/\{\{(\w+)\}\}/g, (_, k) => (k in guideVars ? guideVars[k] : ''));
-      send(res, 200, i18n.render(tpl('guide.html'), lang, { ...pageVars(req), GUIDE: guide }, params));
+      send(res, 200, i18n.render(tpl('guide.html').replace('{{ACTIVATE}}', activate), lang, { ...pageVars(req), GUIDE: guide }, params));
       return true;
     }
-    const current = String(ck.lms).split('.')[1];
     const t = (k, x) => esc(i18n.t(lang, k, { ...params, ...x }));
     const date = (ms) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
     const devices = acct.devices.map((d) => `<div class="dev">
@@ -495,12 +502,13 @@ async function handleApp(req, res, url, p, ck) {
       BADGE: acct.maxDevices === 1 ? t('area.badge.one') : t('area.badge.many', { max: acct.maxDevices }),
       DEVICES: devices,
     };
-    send(res, 200, i18n.render(tpl('area.html'), lang, vars, { ...params, used: acct.devices.length, max: acct.maxDevices }));
+    const html = tpl('area.html').replace('{{ACTIVATE}}', activate).replace('{{t:area.lead}}', current ? '{{t:area.lead}}' : '{{t:area.leadNew}}');
+    send(res, 200, i18n.render(html, lang, vars, params));
     return true;
   }
   if (p === '/api/auth/logout' && req.method === 'POST') {
-    // Esce solo da questo browser: il dispositivo resta registrato e può rientrare.
-    send(res, 303, '', undefined, { location: '/area/', 'set-cookie': cookie(req, 'lms', '', 0) });
+    // Esce solo da questo browser: il dispositivo resta registrato e può rientrare senza occupare un posto.
+    send(res, 303, '', undefined, { location: '/area/', 'set-cookie': [cookie(req, 'lma', '', 0), cookie(req, 'lms', '', 0)] });
     return true;
   }
   if (p.startsWith('/app/') && PWA_FILES[p.slice(5)]) {
@@ -511,9 +519,11 @@ async function handleApp(req, res, url, p, ck) {
   if (p === '/api/auth/login') {
     if (!jsonPost(req)) { send(res, 405, ''); return true; }
     const body = await readBody(req);
-    const r = accounts.login({ user: body.user, pass: body.pass, newPass: body.newPass, deviceCookie: ck.lmd, ua: req.headers['user-agent'], ip: clientIp(req) });
+    const bind = body.mode !== 'area';
+    const r = accounts.login({ user: body.user, pass: body.pass, newPass: body.newPass, deviceCookie: ck.lmd, ua: req.headers['user-agent'], ip: clientIp(req), bind });
     if (!r.ok) { json(res, { ok: false, error: r.error }); return true; }
-    const set = [cookie(req, 'lms', accounts.loginToken(r.account.id, r.device.id), 180 * 86400)];
+    const set = [cookie(req, 'lma', accounts.areaToken(r.account), 30 * 86400)];
+    if (bind) set.push(cookie(req, 'lms', accounts.loginToken(r.account.id, r.device.id), 180 * 86400));
     if (r.newDeviceCookie) set.push(cookie(req, 'lmd', r.newDeviceCookie, 400 * 86400));
     send(res, 200, JSON.stringify({ ok: true }), 'application/json', { 'set-cookie': set });
     return true;
