@@ -30,7 +30,7 @@ Le richieste sono al massimo 8 al secondo, con cache di 30 minuti e una pausa au
 All'avvio il server stampa gli indirizzi per la rete locale. Telefoni e Mac devono essere sulla stessa Wi-Fi.
 
 - **Spettatore:** `http://<ip-del-mac>:3000/`, il sito di copertura "Enciclometro".
-- **Performer:** `http://<ip-del-mac>:3000/p/`, la calcolatrice. È una PWA: su Chrome si installa dal menu ⋮ → *Installa app* (serve HTTPS, quindi in rete locale si può solo aggiungere alla schermata Home).
+- **Performer:** `http://<ip-del-mac>:3000/app/`, la calcolatrice (serve un account: crealo da `/admin/`, con `ADMIN_KEY` impostata). È una PWA: su Chrome si installa dal menu ⋮ → *Installa app* (serve HTTPS, quindi in rete locale si può solo aggiungere alla schermata Home).
 
 ## Routine di prova
 

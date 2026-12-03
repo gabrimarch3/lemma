@@ -19,10 +19,21 @@ if (!CONTACT) {
 }
 const UA = `LemmaPrototype/0.2 (${CONTACT}) personal magic-show prototype`;
 const SESSION_TTL = 30 * 60 * 1000;
-// Pannello del mago: percorso configurabile e chiave segreta (obbligatoria in produzione).
-const PERF = '/' + String(process.env.PERFORMER_PATH || 'p').replace(/^\/+|\/+$/g, '');
-const PERF_KEY = process.env.PERFORMER_KEY || '';
-const keyOk = (url) => !PERF_KEY || url.searchParams.get('k') === PERF_KEY;
+// Dominio "app" (vendita, calcolatrice, admin), separato dal dominio di copertura che vede lo spettatore.
+// Senza APP_HOST (sviluppo in locale) tutto risponde sullo stesso indirizzo e la vendita è su /vendita.
+const APP_HOST = String(process.env.APP_HOST || '').toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, '');
+const ADMIN_KEY = process.env.ADMIN_KEY || '';
+const PRODUCT = process.env.PRODUCT_NAME || 'Lemma';
+const SALES = {
+  contact: process.env.SALES_CONTACT_URL || '#contatto',
+  price: process.env.SALES_PRICE || '49 €',
+  devicePrice: process.env.SALES_DEVICE_PRICE || '19 €',
+};
+// Sito di copertura, citato nella guida riservata: indirizzo pubblico e ricerca Google da far fare allo spettatore.
+const COVER_URL = (process.env.COVER_URL || '').replace(/\/+$/, '');
+const COVER_QUERY = process.env.COVER_QUERY || 'quanti articoli ci sono su Wikipedia';
+const accounts = require('./accounts');
+const i18n = require('./i18n');
 const COVER_TITLE = 'Statistiche di Wikipedia';
 const COVER_STYLE = (process.env.COVER_STYLE || 'stats').toLowerCase();
 const PUB = path.join(__dirname, 'public');
@@ -372,13 +383,245 @@ async function searchPage(q) {
 }
 
 // ---------- Router ----------
+// ---------- Dominio app: vendita, calcolatrice, admin ----------
+function hostOf(req) {
+  return String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase().replace(/:\d+$/, '');
+}
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+const isHttps = (req) => req.headers['x-forwarded-proto'] === 'https';
+function cookie(req, name, value, maxAgeSec, sameSite = 'Lax') {
+  return `${name}=${value}; Path=/; Max-Age=${maxAgeSec}; SameSite=${sameSite}; HttpOnly${isHttps(req) ? '; Secure' : ''}`;
+}
+// Le POST JSON accettano solo content-type JSON dallo stesso sito (con i cookie SameSite basta contro il CSRF).
+const jsonPost = (req) => req.method === 'POST' && /^application\/json/.test(req.headers['content-type'] || '');
+const PWA_FILES = { 'manifest.webmanifest': 'application/manifest+json', 'sw.js': 'text/javascript', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'icon-maskable.png': 'image/png', 'apple-touch-icon.png': 'image/png', 'force.js': 'text/javascript' };
+const PERFORMER_API = ['/api/pair', '/api/peek-stream', '/api/redirect', '/api/push-key', '/api/push-sub', '/api/push-unsub'];
+
+function pageVars(req) {
+  return { PRODUCT: esc(PRODUCT), INITIAL: esc(PRODUCT.slice(0, 1).toUpperCase()), BASE: esc(baseUrl(req)), CONTACT_URL: esc(SALES.contact), YEAR: String(new Date().getFullYear()) };
+}
+// Valori grezzi: i18n.render fa l'escape dopo averli inseriti nel testo.
+const salesParams = { product: PRODUCT, price: SALES.price, devicePrice: SALES.devicePrice };
+
+// "Android · Chrome" a partire dallo user agent, per l'area personale.
+function deviceLabel(ua) {
+  ua = String(ua || '');
+  const os = /Android/.test(ua) ? 'Android' : /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /EdgA?\//.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  return [os, br].filter(Boolean).join(' · ') || '—';
+}
+
+function sendLogin(req, res, url, ck, next) {
+  const vars = { ...pageVars(req), NEXT: JSON.stringify(next) };
+  send(res, 200, i18n.render(tpl('login.html'), i18n.pick(url, ck, req), vars, salesParams), undefined, { 'x-lm-login': '1' });
+}
+
+// Ritorna true se la richiesta è stata gestita.
+async function handleApp(req, res, url, p, ck) {
+  // Pagina di vendita.
+  if ((APP_HOST && p === '/') || p === '/vendita') {
+    const lang = i18n.pick(url, ck, req);
+    const extra = url.searchParams.get('lang') ? { 'set-cookie': cookie(req, 'lang', lang, 365 * 86400) } : {};
+    send(res, 200, i18n.render(tpl('sales.html'), lang, pageVars(req), salesParams), undefined, extra);
+    return true;
+  }
+  if (APP_HOST && p === '/robots.txt') {
+    send(res, 200, `User-agent: *\nAllow: /$\nDisallow: /app/\nDisallow: /admin/\nDisallow: /api/\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`, 'text/plain; charset=utf-8');
+    return true;
+  }
+  if (APP_HOST && p === '/sitemap.xml') {
+    send(res, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(baseUrl(req))}/</loc></url></urlset>\n`, 'application/xml; charset=utf-8');
+    return true;
+  }
+
+  if (p === '/assets/site.css') {
+    send(res, 200, tpl('assets/site.css'), 'text/css; charset=utf-8', { 'cache-control': 'public, max-age=3600' });
+    return true;
+  }
+  // Font della pagina di vendita (ospitati qui: nessuna richiesta a servizi esterni).
+  if (/^\/assets\/fonts\/[\w-]+\.woff2$/.test(p)) {
+    const f = path.join(PUB, p);
+    if (!fs.existsSync(f)) return false;
+    send(res, 200, fs.readFileSync(f), 'font/woff2', { 'cache-control': 'public, max-age=31536000, immutable' });
+    return true;
+  }
+
+  // ---- Calcolatrice (PWA) ----
+  if (p === '/app') { send(res, 301, '', undefined, { location: '/app/' }); return true; }
+  if (p === '/app/') {
+    if (accounts.authenticate(ck.lms)) send(res, 200, tpl('performer.html'));
+    else sendLogin(req, res, url, ck, '/app/');
+    return true;
+  }
+  // Area personale e guida al metodo: solo per chi ha fatto l'accesso.
+  if (p === '/area' || p === '/area/guida') { send(res, 301, '', undefined, { location: p + '/' }); return true; }
+  if (p === '/area/' || p === '/area/guida/') {
+    const acct = accounts.authenticate(ck.lms);
+    if (!acct) { sendLogin(req, res, url, ck, p); return true; }
+    const lang = i18n.pick(url, ck, req);
+    const name = acct.name || acct.user;
+    const params = { ...salesParams, name };
+    if (p === '/area/guida/') {
+      const base = baseUrl(req);
+      const cover = COVER_URL || (APP_HOST ? '' : base);
+      const guideVars = {
+        APP_URL: esc(base + '/app/'),
+        COVER_URL: esc(cover || '#'),
+        COVER_HOST: esc(cover.replace(/^https?:\/\//, '') || '[imposta COVER_URL]'),
+        COVER_QUERY: esc(COVER_QUERY),
+        CONTACT_URL: esc(SALES.contact),
+      };
+      const gf = path.join(__dirname, 'guide', lang + '.html');
+      const guide = fs.readFileSync(fs.existsSync(gf) ? gf : path.join(__dirname, 'guide', i18n.DEFAULT + '.html'), 'utf8')
+        .replace(/\{\{(\w+)\}\}/g, (_, k) => (k in guideVars ? guideVars[k] : ''));
+      send(res, 200, i18n.render(tpl('guide.html'), lang, { ...pageVars(req), GUIDE: guide }, params));
+      return true;
+    }
+    const current = String(ck.lms).split('.')[1];
+    const t = (k, x) => esc(i18n.t(lang, k, { ...params, ...x }));
+    const date = (ms) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
+    const devices = acct.devices.map((d) => `<div class="dev">
+          <span class="ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3" stroke-linecap="round"/></svg></span>
+          <div><b>${esc(deviceLabel(d.ua))}</b><span>${t('area.device.added', { date: date(d.added) })}${d.id === current ? ' · ' + t('area.device.this') : ''}</span></div>
+          <span class="on">${t('area.device.active')}</span>
+        </div>`).join('\n        ') || `<p class="mute">${t('area.device.none')}</p>`;
+    const vars = {
+      ...pageVars(req),
+      NAME: esc(name),
+      AVATAR: esc((Array.from(name.trim())[0] || '?').toUpperCase()),
+      BADGE: acct.maxDevices === 1 ? t('area.badge.one') : t('area.badge.many', { max: acct.maxDevices }),
+      DEVICES: devices,
+    };
+    send(res, 200, i18n.render(tpl('area.html'), lang, vars, { ...params, used: acct.devices.length, max: acct.maxDevices }));
+    return true;
+  }
+  if (p === '/api/auth/logout' && req.method === 'POST') {
+    // Esce solo da questo browser: il dispositivo resta registrato e può rientrare.
+    send(res, 303, '', undefined, { location: '/area/', 'set-cookie': cookie(req, 'lms', '', 0) });
+    return true;
+  }
+  if (p.startsWith('/app/') && PWA_FILES[p.slice(5)]) {
+    const f = p.slice(5);
+    send(res, 200, fs.readFileSync(path.join(PUB, 'pwa', f)), PWA_FILES[f], f === 'sw.js' ? { 'service-worker-allowed': '/app/' } : {});
+    return true;
+  }
+  if (p === '/api/auth/login') {
+    if (!jsonPost(req)) { send(res, 405, ''); return true; }
+    const body = await readBody(req);
+    const r = accounts.login({ user: body.user, pass: body.pass, newPass: body.newPass, deviceCookie: ck.lmd, ua: req.headers['user-agent'], ip: clientIp(req) });
+    if (!r.ok) { json(res, { ok: false, error: r.error }); return true; }
+    const set = [cookie(req, 'lms', accounts.loginToken(r.account.id, r.device.id), 180 * 86400)];
+    if (r.newDeviceCookie) set.push(cookie(req, 'lmd', r.newDeviceCookie, 400 * 86400));
+    send(res, 200, JSON.stringify({ ok: true }), 'application/json', { 'set-cookie': set });
+    return true;
+  }
+
+  // ---- Pannello admin ----
+  if (p === '/admin') { send(res, 301, '', undefined, { location: '/admin/' }); return true; }
+  if (p === '/admin/' || p.startsWith('/api/admin/')) {
+    if (!ADMIN_KEY) { send(res, 404, 'Not found', 'text/plain'); return true; }
+    if (p === '/admin/') {
+      send(res, 200, render('admin.html', {
+        PRODUCT: esc(PRODUCT),
+        PRODUCT_JSON: JSON.stringify(PRODUCT).replace(/</g, '\\u003c'),
+        APP_URL: JSON.stringify(baseUrl(req) + '/app/').replace(/</g, '\\u003c'),
+      }), undefined, { 'content-security-policy': "frame-ancestors 'none'" });
+      return true;
+    }
+    if (!jsonPost(req)) { send(res, 405, ''); return true; }
+    const body = await readBody(req);
+    if (p === '/api/admin/login') {
+      const ip = 'admin:' + clientIp(req);
+      if (accounts.limited(ip)) { json(res, { ok: false, error: 'Troppi tentativi, riprova tra 15 minuti.' }); return true; }
+      if (!accounts.same(body.key || '', ADMIN_KEY)) { accounts.fail(ip); json(res, { ok: false }); return true; }
+      send(res, 200, JSON.stringify({ ok: true }), 'application/json', { 'set-cookie': cookie(req, 'lmadm', accounts.adminToken(), 12 * 3600, 'Strict') });
+      return true;
+    }
+    if (p === '/api/admin/logout') { send(res, 200, '{"ok":true}', 'application/json', { 'set-cookie': cookie(req, 'lmadm', '', 0, 'Strict') }); return true; }
+    if (!accounts.adminOk(ck.lmadm)) { json(res, { error: 'auth' }, 401); return true; }
+    const A = accounts.admin;
+    const out = {
+      '/api/admin/list': () => ({ accounts: A.list() }),
+      '/api/admin/create': () => A.create(body),
+      '/api/admin/update': () => A.update(String(body.id), body),
+      '/api/admin/password': () => A.resetPassword(String(body.id)),
+      '/api/admin/unbind': () => A.removeDevice(String(body.id), body.device ? String(body.device) : null),
+      '/api/admin/delete': () => A.remove(String(body.id)),
+    }[p];
+    if (!out) { send(res, 404, ''); return true; }
+    json(res, out());
+    return true;
+  }
+
+  // ---- API del mago: servono login e dispositivo autorizzato; ogni mago vede solo gli spettatori che ha collegato lui ----
+  if (!PERFORMER_API.includes(p)) return false;
+  const acct = accounts.authenticate(ck.lms);
+  if (!acct) { send(res, 401, '', 'text/plain'); return true; }
+  const mine = (code) => { const s = getSession(code); return s && s.owner === acct.id ? s : null; };
+
+  if (p === '/api/pair') {
+    const code = decode(url.searchParams.get('n') || '');
+    const s = getSession(code);
+    if (!s || (s.owner && s.owner !== acct.id)) { json(res, { ok: false }); return true; }
+    s.owner = acct.id;
+    s.paired = true;
+    json(res, { ok: true, code });
+    return true;
+  }
+  if (p === '/api/peek-stream') {
+    const s = mine(url.searchParams.get('code'));
+    if (!s) { send(res, 404, ''); return true; }
+    sse(res);
+    for (const ev of s.events) push(res, ev); // replay: si vede anche ciò che è successo prima del pairing
+    s.performers.add(res);
+    res.on('close', () => s.performers.delete(res));
+    return true;
+  }
+  // Iscrizione push della calcolatrice, legata alla sessione corrente.
+  if (p === '/api/push-key') { json(res, { key: pusher.publicKey }); return true; }
+  if ((p === '/api/push-sub' || p === '/api/push-unsub') && req.method === 'POST') {
+    const s = mine(url.searchParams.get('code'));
+    const body = await readBody(req);
+    if (!s) { json(res, { ok: false }); return true; }
+    const endpoint = String(body.endpoint || '');
+    let h = '';
+    try { h = new URL(endpoint).protocol === 'https:' ? new URL(endpoint).hostname : ''; } catch {}
+    if (!PUSH_HOSTS.test(h)) { json(res, { ok: false }); return true; }
+    s.pushSubs = s.pushSubs || new Map();
+    if (p === '/api/push-unsub') { s.pushSubs.delete(endpoint); json(res, { ok: true }); return true; }
+    const keys = body.keys || {};
+    if (typeof keys.p256dh !== 'string' || typeof keys.auth !== 'string') { json(res, { ok: false }); return true; }
+    if (s.pushSubs.size >= 3 && !s.pushSubs.has(endpoint)) s.pushSubs.delete(s.pushSubs.keys().next().value);
+    s.pushSubs.set(endpoint, { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
+    json(res, { ok: true });
+    return true;
+  }
+  if (p === '/api/redirect' && req.method === 'POST') {
+    const s = mine(url.searchParams.get('code'));
+    if (!s) { json(res, { ok: false }); return true; }
+    const target = url.searchParams.get('target') === 'home' ? 'home' : 'current';
+    for (const r of s.spectators) push(r, { type: 'redirect', target });
+    emit(s, { type: 'redirect.sent', target });
+    json(res, { ok: true, spectators: s.spectators.size });
+    return true;
+  }
+  send(res, 405, '');
+  return true;
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     const ck = cookies(req);
-    // Solo la home del sito di copertura è indicizzabile: copia di Wikipedia, calcolatrice e API mai.
+    // Solo le home (copertura e vendita) sono indicizzabili: copia di Wikipedia, calcolatrice, admin e API mai.
     if (!['/', '/robots.txt', '/sitemap.xml'].includes(p)) res.setHeader('x-robots-tag', 'noindex, nofollow');
+    if (p === '/healthz') return send(res, 200, 'ok', 'text/plain');
+    const host = hostOf(req);
+    const onApp = !APP_HOST || host === APP_HOST;
+    const onCover = !APP_HOST || host !== APP_HOST;
+    if (onApp && (await handleApp(req, res, url, p, ck))) return;
+    if (!onCover) return send(res, 404, 'Not found', 'text/plain');
 
     // Sito di copertura: crea (o riusa) la sessione e mostra il numero-codice.
     if (p === '/' && req.method === 'GET') {
@@ -429,7 +672,6 @@ const server = http.createServer(async (req, res) => {
       const day = new Date().toISOString().slice(0, 10);
       return send(res, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(baseUrl(req))}/</loc><lastmod>${day}</lastmod><changefreq>daily</changefreq></url></urlset>\n`, 'application/xml; charset=utf-8');
     }
-    if (p === '/healthz') return send(res, 200, 'ok', 'text/plain');
 
     // Pagina spettatore: copia fedele della Wikipedia vera.
     if (p === '/wiki' || p === '/wiki/') return send(res, 302, '', undefined, { location: '/wiki/' + MAIN_PAGE });
@@ -525,72 +767,10 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // ---- Performer (PWA "Calcolatrice") ----
-    if (p === PERF) return send(res, 301, '', undefined, { location: PERF + '/' });
-    if (p === PERF + '/') {
-      const inject = `<script>window.__pk=${JSON.stringify(PERF_KEY)};</script>`;
-      return send(res, 200, tpl('performer.html').replace('</head>', inject + '</head>'));
-    }
-    if (p.startsWith(PERF + '/')) {
-      const f = p.slice(PERF.length + 1);
-      const files = { 'manifest.webmanifest': 'application/manifest+json', 'sw.js': 'text/javascript', 'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'icon-maskable.png': 'image/png', 'apple-touch-icon.png': 'image/png', 'force.js': 'text/javascript' };
-      if (files[f]) {
-        const extra = f === 'sw.js' ? { 'service-worker-allowed': PERF + '/' } : {};
-        return send(res, 200, fs.readFileSync(path.join(PUB, 'pwa', f)), files[f], extra);
-      }
-    }
-    if (p.startsWith('/api/') && ['/api/pair', '/api/peek-stream', '/api/redirect', '/api/push-key', '/api/push-sub', '/api/push-unsub'].includes(p) && !keyOk(url)) {
-      return send(res, 403, '', 'text/plain');
-    }
-
-    if (p === '/api/pair') {
-      const code = decode(url.searchParams.get('n') || '');
-      const s = getSession(code);
-      if (s) s.paired = true;
-      return json(res, s ? { ok: true, code } : { ok: false });
-    }
-
-    if (p === '/api/peek-stream') {
-      const s = getSession(url.searchParams.get('code'));
-      if (!s) return send(res, 404, '');
-      sse(res);
-      for (const ev of s.events) push(res, ev); // replay: si vede anche ciò che è successo prima del pairing
-      s.performers.add(res);
-      res.on('close', () => s.performers.delete(res));
-      return;
-    }
-
-    // Iscrizione push della calcolatrice, legata alla sessione corrente.
-    if (p === '/api/push-key') return json(res, { key: pusher.publicKey });
-    if ((p === '/api/push-sub' || p === '/api/push-unsub') && req.method === 'POST') {
-      const s = getSession(url.searchParams.get('code'));
-      const body = await readBody(req);
-      if (!s) return json(res, { ok: false });
-      const endpoint = String(body.endpoint || '');
-      let host = '';
-      try { host = new URL(endpoint).protocol === 'https:' ? new URL(endpoint).hostname : ''; } catch {}
-      if (!PUSH_HOSTS.test(host)) return json(res, { ok: false });
-      s.pushSubs = s.pushSubs || new Map();
-      if (p === '/api/push-unsub') { s.pushSubs.delete(endpoint); return json(res, { ok: true }); }
-      const keys = body.keys || {};
-      if (typeof keys.p256dh !== 'string' || typeof keys.auth !== 'string') return json(res, { ok: false });
-      if (s.pushSubs.size >= 3 && !s.pushSubs.has(endpoint)) s.pushSubs.delete(s.pushSubs.keys().next().value);
-      s.pushSubs.set(endpoint, { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
-      return json(res, { ok: true });
-    }
-
-    if (p === '/api/redirect' && req.method === 'POST') {
-      const s = getSession(url.searchParams.get('code'));
-      if (!s) return json(res, { ok: false });
-      const target = url.searchParams.get('target') === 'home' ? 'home' : 'current';
-      for (const r of s.spectators) push(r, { type: 'redirect', target });
-      emit(s, { type: 'redirect.sent', target });
-      return json(res, { ok: true, spectators: s.spectators.size });
-    }
-
     // File statici.
     const file = path.join(PUB, path.normalize(p).replace(/^(\.\.[/\\])+/, ''));
-    if (file.startsWith(PUB) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+    // Solo le risorse della skin di Wikipedia, e solo sul dominio di copertura.
+    if (onCover && /^\/(static|w|vendor)\//.test(p) && !/\.html?$/i.test(p) && file.startsWith(PUB) && fs.existsSync(file) && fs.statSync(file).isFile()) {
       if (/\.(html|js)$/.test(file) && file.includes(`${path.sep}vendor${path.sep}`)) return send(res, 404, 'Not found', 'text/plain');
       const types = { '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.gif': 'image/gif', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.woff': 'font/woff' };
       return send(res, 200, fs.readFileSync(file), types[path.extname(file)] || 'application/octet-stream');
@@ -607,8 +787,13 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log(`Lemma prototipo in ascolto su :${PORT}`);
   for (const ip of ips) {
     console.log(`  Spettatore (sito copertura): http://${ip}:${PORT}/`);
-    console.log(`  Performer (calcolatrice):    http://${ip}:${PORT}${PERF}/`);
+    console.log(`  Calcolatrice del mago:       http://${ip}:${PORT}/app/`);
+    console.log(`  Pagina di vendita:           http://${ip}:${PORT}/vendita`);
+    console.log(`  Pannello admin:              http://${ip}:${PORT}/admin/`);
   }
+  if (APP_HOST) console.log(`Dominio app (vendita, calcolatrice, admin): ${APP_HOST}. Tutti gli altri domini servono la copertura.`);
+  else console.warn('Nota: APP_HOST non impostata, vendita e calcolatrice rispondono sullo stesso dominio della copertura. In produzione usa un dominio separato.');
   if (VAPID_EPHEMERAL) console.warn('Nota: VAPID_PUBLIC_KEY/VAPID_PRIVATE_KEY non impostate, chiavi push generate per questo avvio (genera chiavi fisse con: node webpush.js).');
-  if (!PERF_KEY) console.warn('ATTENZIONE: PERFORMER_KEY non impostata. In produzione impostala, altrimenti chiunque indovini un codice può leggere il peek.');
+  if (!ADMIN_KEY) console.warn('Nota: ADMIN_KEY non impostata, il pannello admin è disattivato.');
+  console.log(`Account salvati in ${accounts.DATA_DIR}`);
 });
