@@ -1,5 +1,6 @@
-.claude/
-.env
 node_modules/
+.env
 .DS_Store
+.claude/
+data/
 prototype/data/

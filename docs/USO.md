@@ -10,13 +10,13 @@ Wikimedia chiede ai programmi di dichiararsi con un contatto. Usa un'email dedic
 1. Una volta sola: scarica la skin mobile (Minerva) e genera il template locale.
 
    ```bash
-   LEMMA_CONTACT=tua-email-dedicata@esempio.it node prototype/scripts/vendor-skin.js
+   LEMMA_CONTACT=tua-email-dedicata@esempio.it node scripts/vendor-skin.cjs
    ```
 
-2. Avvia il server:
+2. Avvia il server (serve un database PostgreSQL, vedi il README):
 
    ```bash
-   LEMMA_CONTACT=tua-email-dedicata@esempio.it node prototype/server.js
+   DATABASE_URL=postgres://lemma:lemma@localhost/lemma LEMMA_CONTACT=tua-email-dedicata@esempio.it npm start
    ```
 
 Da qui in poi il server contatta Wikimedia solo tramite le API ufficiali:
@@ -27,7 +27,7 @@ Da qui in poi il server contatta Wikimedia solo tramite le API ufficiali:
 
 Le richieste sono al massimo 8 al secondo, con cache di 30 minuti e una pausa automatica se Wikimedia risponde 429. Se Wikimedia risponde con un errore, lo spettatore viene mandato in silenzio sulla pagina vera.
 
-All'avvio il server stampa gli indirizzi per la rete locale. Telefoni e Mac devono essere sulla stessa Wi-Fi.
+Per provarlo dai telefoni, apri `http://IP-DEL-COMPUTER:3000/`: telefoni e Mac devono essere sulla stessa Wi-Fi.
 
 - **Spettatore:** `http://<ip-del-mac>:3000/`, il sito di copertura "Enciclometro".
 - **Performer:** `http://<ip-del-mac>:3000/app/`, la calcolatrice (serve un account: crealo da `/admin/`, con `ADMIN_KEY` impostata). È una PWA: su Chrome si installa dal menu ⋮ → *Installa app* (serve HTTPS, quindi in rete locale si può solo aggiungere alla schermata Home).
