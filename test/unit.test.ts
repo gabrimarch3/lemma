@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { loadConfig, ConfigError } from '../src/config.ts';
-import { hashPassword, Signer, verifyPassword } from '../src/lib/crypto.ts';
+import { hashPassword, randomId, Signer, verifyPassword } from '../src/lib/crypto.ts';
 import { pickLanguage, render, t } from '../src/lib/i18n.ts';
 import { deviceLabel } from '../src/lib/user-agent.ts';
 import { decodeNumber, encodeCode, formatThousands } from '../src/modules/performer/sessions.ts';
@@ -20,19 +20,20 @@ test('codice di sessione: andata e ritorno, errori di battitura rifiutati', () =
 });
 
 test('Signer: scopo, scadenza del legame e manomissioni', () => {
-  const s = new Signer('segreto');
+  const s = new Signer(randomId(32));
   const tok = s.sign('l', ['a', 'b'], 'hash1');
   assert.deepEqual(s.verify('l', tok, 2, 'hash1'), ['a', 'b']);
   assert.equal(s.verify('r', tok, 2, 'hash1'), null, 'scopo diverso');
   assert.equal(s.verify('l', tok, 2, 'hash2'), null, 'password cambiata');
   assert.equal(s.verify('l', tok + 'x', 2, 'hash1'), null);
-  assert.equal(new Signer('altro').verify('l', tok, 2, 'hash1'), null);
+  assert.equal(new Signer(randomId(32)).verify('l', tok, 2, 'hash1'), null);
   assert.equal(s.verify('l', undefined, 2), null);
 });
 
 test('password: hash e verifica', async () => {
-  const h = await hashPassword('segreta-123');
-  assert.ok(await verifyPassword('segreta-123', h));
+  const pw = randomId();
+  const h = await hashPassword(pw);
+  assert.ok(await verifyPassword(pw, h));
   assert.ok(!(await verifyPassword('sbagliata', h)));
 });
 

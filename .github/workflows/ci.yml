@@ -13,7 +13,7 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_USER: lemma
-          POSTGRES_PASSWORD: lemma
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: lemma_test
         ports: ['5432:5432']
         options: >-
@@ -22,7 +22,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      TEST_DATABASE_URL: postgres://lemma:lemma@localhost:5432/lemma_test
+      TEST_DATABASE_URL: postgres://lemma@localhost:5432/lemma_test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

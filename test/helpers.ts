@@ -5,12 +5,15 @@ import { createApp, type App } from '../src/app.ts';
 import { loadConfig, type Config } from '../src/config.ts';
 import { migrate } from '../src/db/migrate.ts';
 import { createPool, type Db } from '../src/db/pool.ts';
+import { randomId } from '../src/lib/crypto.ts';
 import { generateVapidKeys } from '../src/lib/webpush.ts';
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? '';
 export const APP_HOST = 'lemma.test';
 export const COVER_HOST = 'cover.test';
-export const ADMIN_KEY = 'chiave-admin-di-prova';
+export const ADMIN_KEY = randomId();
+/** Password scelta dai clienti di prova al primo accesso. */
+export const NEW_PASS = randomId();
 
 export interface TestServer {
   app: App;
@@ -28,7 +31,7 @@ export async function startServer(env: Record<string, string> = {}): Promise<Tes
   const config = loadConfig({ DATABASE_URL: TEST_DB, LEMMA_CONTACT: 'test@example.com', ADMIN_KEY, APP_HOST, NODE_ENV: 'test', ...env });
   const db = createPool(TEST_DB);
   await migrate(db);
-  const app = createApp(config, db, { cookieSecret: 'segreto-di-prova', vapid: generateVapidKeys() });
+  const app = createApp(config, db, { cookieSecret: randomId(32), vapid: generateVapidKeys() });
   const server = http.createServer((req, res) => void app.handle(req, res));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

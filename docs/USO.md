@@ -16,7 +16,7 @@ Wikimedia chiede ai programmi di dichiararsi con un contatto. Usa un'email dedic
 2. Avvia il server (serve un database PostgreSQL, vedi il README):
 
    ```bash
-   DATABASE_URL=postgres://lemma:lemma@localhost/lemma LEMMA_CONTACT=tua-email-dedicata@esempio.it npm start
+   DATABASE_URL=postgres://lemma@localhost/lemma LEMMA_CONTACT=tua-email-dedicata@esempio.it npm start
    ```
 
 Da qui in poi il server contatta Wikimedia solo tramite le API ufficiali:

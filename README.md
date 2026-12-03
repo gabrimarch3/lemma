@@ -40,7 +40,7 @@ scripts/                skin di Wikipedia e icone (una tantum)
 Serve PostgreSQL (16 o successivo). Con Docker:
 
 ```bash
-docker run -d --name lemma-db -e POSTGRES_USER=lemma -e POSTGRES_PASSWORD=lemma -e POSTGRES_DB=lemma -p 5432:5432 postgres:16-alpine
+docker run -d --name lemma-db -e POSTGRES_USER=lemma -e POSTGRES_HOST_AUTH_METHOD=trust -e POSTGRES_DB=lemma -p 127.0.0.1:5432:5432 postgres:16-alpine
 ```
 
 ```bash
@@ -48,7 +48,7 @@ npm install
 ```
 
 ```bash
-DATABASE_URL=postgres://lemma:lemma@localhost/lemma LEMMA_CONTACT=tua-email-dedicata ADMIN_KEY=una-chiave-lunga npm run dev
+DATABASE_URL=postgres://lemma@localhost/lemma LEMMA_CONTACT=tua-email-dedicata ADMIN_KEY=una-chiave-lunga npm run dev
 ```
 
 - Spettatore: `http://IP-DEL-COMPUTER:3000/`
@@ -66,7 +66,11 @@ npm run check
 ```
 
 ```bash
-TEST_DATABASE_URL=postgres://lemma:lemma@localhost/lemma_test npm test
+docker exec lemma-db createdb -U lemma lemma_test
+```
+
+```bash
+TEST_DATABASE_URL=postgres://lemma@localhost/lemma_test npm test
 ```
 
 Il database dei test viene **azzerato** a ogni esecuzione: usane uno dedicato. Senza `TEST_DATABASE_URL` i test di integrazione vengono saltati.

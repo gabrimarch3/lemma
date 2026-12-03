@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { createPool } from '../src/db/pool.ts';
 import { migrate } from '../src/db/migrate.ts';
-import { ADMIN_KEY, Browser, COVER_HOST, resetDatabase, startServer, TEST_DB, type TestServer } from './helpers.ts';
+import { ADMIN_KEY, Browser, NEW_PASS, COVER_HOST, resetDatabase, startServer, TEST_DB, type TestServer } from './helpers.ts';
 
 const skip = TEST_DB ? false : 'TEST_DATABASE_URL non impostata';
 
@@ -28,7 +28,7 @@ describe('server con PostgreSQL', { skip }, () => {
     return c;
   };
   const firstLogin = async (b: Browser, user: string, pass: string, mode?: 'area') =>
-    b.json('/api/auth/login', { user, pass, newPass: 'password-nuova-1', mode });
+    b.json('/api/auth/login', { user, pass, newPass: NEW_PASS, mode });
 
   test('le migrazioni sono idempotenti', async () => {
     assert.deepEqual(await migrate(s.db), []);
@@ -65,19 +65,19 @@ describe('server con PostgreSQL', { skip }, () => {
 
     // Stesso telefono, nuovo login: non occupa un secondo posto.
     await phone.req('/api/auth/logout', {});
-    assert.deepEqual(await phone.json('/api/auth/login', { user: 'app@x.it', pass: 'password-nuova-1' }), { ok: true });
+    assert.deepEqual(await phone.json('/api/auth/login', { user: 'app@x.it', pass: NEW_PASS }), { ok: true });
     assert.equal((await s.app.accounts.devicesOf(account.id)).length, 1);
 
     // Secondo telefono: limite raggiunto.
     const other = new Browser(s.url);
-    assert.deepEqual(await other.json('/api/auth/login', { user: 'app@x.it', pass: 'password-nuova-1' }), { ok: false, error: 'devices' });
-    assert.match(await (async () => { await other.json('/api/auth/login', { user: 'app@x.it', pass: 'password-nuova-1', mode: 'area' }); return other.text('/area/'); })(), /data-state="full"/);
+    assert.deepEqual(await other.json('/api/auth/login', { user: 'app@x.it', pass: NEW_PASS }), { ok: false, error: 'devices' });
+    assert.match(await (async () => { await other.json('/api/auth/login', { user: 'app@x.it', pass: NEW_PASS, mode: 'area' }); return other.text('/area/'); })(), /data-state="full"/);
   });
 
   test('login simultanei non superano il limite di dispositivi', async () => {
     const { account, password } = await createUser('race@x.it', 2);
     await firstLogin(new Browser(s.url), 'race@x.it', password, 'area');
-    const results = await Promise.all(Array.from({ length: 6 }, () => new Browser(s.url).json('/api/auth/login', { user: 'race@x.it', pass: 'password-nuova-1' })));
+    const results = await Promise.all(Array.from({ length: 6 }, () => new Browser(s.url).json('/api/auth/login', { user: 'race@x.it', pass: NEW_PASS })));
     assert.equal(results.filter((r) => r.ok).length, 2);
     assert.equal((await s.app.accounts.devicesOf(account.id)).length, 2);
   });
@@ -87,7 +87,7 @@ describe('server con PostgreSQL', { skip }, () => {
     const pc = new Browser(s.url);
     await firstLogin(pc, 'reset@x.it', password, 'area');
     const phone = new Browser(s.url);
-    await phone.json('/api/auth/login', { user: 'reset@x.it', pass: 'password-nuova-1' });
+    await phone.json('/api/auth/login', { user: 'reset@x.it', pass: NEW_PASS });
     assert.doesNotMatch(await pc.text('/area/'), /api\/auth\/login/);
     assert.equal(typeof (await admin.json('/api/admin/password', { id: account.id })).password, 'string');
     assert.match(await pc.text('/area/'), /api\/auth\/login/);
