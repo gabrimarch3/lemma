@@ -97,6 +97,74 @@
   .routine li { display:flex; gap:12px; counter-increment:r; }
   .routine li::before { content:counter(r); flex:none; font-family:var(--display); font-weight:600; color:var(--accent); }
   .routine li span { color:var(--mute); }
+  /* Finta calcolatrice: riproduce l'app vera (stile One UI, stessi colori, icone e tasti) in scala ridotta.
+     Si scrive <div class="phone" data-mode data-peek data-expr data-prev data-tap data-view data-crop> e lo script la costruisce. */
+  .phone { --ghost:#b9b9b9; --key:#f1f1f1; --green:#3c9d43; --red:#e2463a; flex:none; width:232px; background:#0e1116; border-radius:34px; padding:7px; box-shadow:0 24px 48px -28px rgba(14,17,22,.45); color:#000; font-family:Roboto, "Segoe UI", -apple-system, Helvetica, Arial, sans-serif; position:relative; }
+  .phone::before { content:""; position:absolute; top:13px; left:50%; width:7px; height:7px; margin-left:-3.5px; border-radius:50%; background:#22262e; z-index:1; }
+  .ph-scr { background:#fcfcfc; border-radius:28px; overflow:hidden; display:flex; flex-direction:column; }
+  .phone.crop { border-radius:34px 34px 0 0; padding-bottom:0; box-shadow:none; }
+  .phone.crop .ph-scr { border-radius:28px 28px 0 0; }
+  .phone.crop { -webkit-mask-image:linear-gradient(#000 72%, transparent); mask-image:linear-gradient(#000 72%, transparent); }
+  .ph-disp { height:132px; position:relative; display:flex; flex-direction:column; justify-content:flex-end; padding:10px 16px 8px; }
+  .phone.crop .ph-disp { height:112px; }
+  .ph-peek { position:absolute; top:26px; left:16px; right:16px; font-size:10px; color:var(--ghost); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ph-dot { position:absolute; top:22px; right:10px; width:3px; height:3px; border-radius:50%; background:#8c8c8c; opacity:.45; }
+  .ph-expr { font-size:26px; font-weight:300; text-align:right; letter-spacing:-.3px; line-height:1.2; min-height:31px; word-break:break-all; }
+  .ph-prev { font-size:15px; color:#8c8c8c; text-align:right; min-height:19px; }
+  .ph-op { color:var(--green); }
+  .ph-tools { display:flex; align-items:center; gap:2px; padding:0 10px 6px; color:#8c8c8c; }
+  .ph-tools span { width:30px; height:26px; display:grid; place-items:center; border-radius:13px; position:relative; }
+  .ph-tools svg { width:16px; height:16px; }
+  .ph-tools .sp { flex:1; }
+  .ph-tools .bs { color:var(--green); }
+  .ph-tools .off::after { content:""; position:absolute; left:6px; right:6px; top:50%; height:1.5px; background:#e2463a; transform:rotate(-35deg); border-radius:1px; }
+  .ph-div { height:1px; background:#e4e4e4; margin:0 14px; }
+  .ph-keys { display:grid; grid-template-columns:repeat(4, 1fr); gap:7px 8px; padding:10px 10px 14px; }
+  .ph-k { aspect-ratio:1; border-radius:50%; background:var(--key); display:grid; place-items:center; font-size:18px; position:relative; }
+  .ph-k.g { color:var(--green); }
+  .ph-k.r { color:var(--red); }
+  .ph-k.s { font-size:13px; }
+  .ph-k.eq { background:#3c9d43; color:#fff; font-size:20px; }
+  .ph-k i, .kz i { position:absolute; left:50%; border-radius:50%; background:#8c8c8c; display:none; }
+  .ph-k i { width:3px; height:3px; margin-left:-1.5px; opacity:.6; }
+  .ph-k .mb { bottom:11%; } .ph-k .mt { top:11%; }
+  .m1 .ph-k .mb, .m2 .ph-k .mb, .m2 .ph-k .mt, .kz.m1 .mb, .kz.m2 .mb, .kz.m2 .mt { display:block; }
+  .tap { box-shadow:0 0 0 2px #fff, 0 0 0 4px var(--accent); animation:tap 1.8s ease-in-out infinite; }
+  @keyframes tap { 50% { box-shadow:0 0 0 2px #fff, 0 0 0 7px rgba(59,91,219,.25); } }
+  @media (prefers-reduced-motion: reduce) { .tap { animation:none; } }
+  .ph-hist { height:262px; overflow:hidden; padding:8px 14px 12px; font-size:10px; color:#000; display:flex; flex-direction:column; gap:5px; }
+  .ph-hist .t { font-size:15px; font-weight:600; }
+  .ph-hist .d { color:#8c8c8c; font-size:9.5px; }
+  .ph-hist .img { height:46px; border-radius:7px; background:radial-gradient(circle at 50% 50%, #e6e6e6 0 15px, #bdbdbd 16px 17px, transparent 18px), #1c1f26; }
+  .ph-hist .ex { font-size:9.5px; line-height:1.4; }
+  .ph-hist .row { text-align:right; color:#8c8c8c; font-size:9.5px; }
+  .ph-hist .row b { display:block; color:#000; font-weight:500; font-size:12.5px; }
+  .ph-hist .row b.w { color:var(--green); font-size:15px; }
+  .ph-hist .lab { color:#8c8c8c; font-size:9px; border-top:1px solid #e4e4e4; padding-top:7px; }
+  .ph-hist .in { background:var(--key); border:1px solid #e4e4e4; border-radius:14px; padding:6px 10px; font-size:10.5px; }
+  .ph-hist .o { border-bottom:1px solid #e4e4e4; padding:5px 0; font-size:10.5px; }
+  .ph-hist .o b { color:var(--green); }
+  .ph-hist .btns { display:flex; gap:5px; }
+  .ph-hist .btns span, .ph-hist .wide { flex:1; background:var(--key); border-radius:14px; padding:7px 4px; text-align:center; font-size:9.5px; }
+  .ph-hist .wide.on { color:var(--green); }
+  /* Tasto % ingrandito, per vedere i puntini. */
+  .kz { flex:none; position:relative; width:64px; height:64px; border-radius:50%; background:#f1f1f1; color:#3c9d43; display:grid; place-items:center; font-size:26px; }
+  .kz i { width:5px; height:5px; margin-left:-2.5px; }
+  .kz .mb { bottom:10px; } .kz .mt { top:10px; }
+  .phones { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
+  .phones > figure { margin:0; display:flex; flex-direction:column; gap:12px; width:232px; }
+  .phones figcaption { font-size:14.5px; color:var(--mute); }
+  .phones figcaption b { color:var(--ink); }
+  @media (max-width:720px) {
+    .phones { justify-content:center; }
+    .phones.strip { flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; scroll-snap-type:x mandatory; margin:0 -16px; padding:0 16px 6px; scrollbar-width:none; }
+    .phones.strip > figure { scroll-snap-align:center; }
+  }
+  .effects { display:grid; grid-template-columns:auto 1fr; gap:28px; align-items:start; }
+  .effects .states { display:flex; flex-direction:column; gap:12px; }
+  .effects .tile { flex-direction:row; gap:18px; align-items:center; }
+  .effects .tile > div { display:flex; flex-direction:column; gap:4px; }
+  @media (max-width:720px) { .effects { grid-template-columns:1fr; justify-items:center; } .effects .states { width:100%; } }
   .foot { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; border-top:1px solid var(--line); padding-top:28px; }
   .foot a { font-weight:600; text-decoration:none; font-size:15px; min-height:44px; display:inline-flex; align-items:center; }
 </style>
@@ -132,6 +200,7 @@
     <a href="#prima">{{t:guide.toc.before}}</a>
     <a href="#arrivo">{{t:guide.toc.cover}}</a>
     <a href="#collegamento">{{t:guide.toc.pairing}}</a>
+    <a href="#effetto">{{t:guide.toc.effect}}</a>
     <a href="#peek">{{t:guide.toc.peek}}</a>
     <a href="#bloccato">{{t:guide.toc.locked}}</a>
     <a href="#ritorno">{{t:guide.toc.return}}</a>
@@ -159,6 +228,34 @@
     for (const e of entries) if (e.isIntersecting) { links.forEach((a) => a.classList.remove('on')); byId.get(e.target.id)?.classList.add('on'); }
   }, { rootMargin: '-30% 0px -60% 0px' });
   byId.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+})();
+</script>
+<script>
+// Costruisce le finte calcolatrici della guida (stessa struttura dell'app: display, barra strumenti, tastiera o cronologia).
+(() => {
+  const I = {
+    hist: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+    pad: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="6" r="1.6"/><circle cx="12" cy="6" r="1.6"/><circle cx="18" cy="6" r="1.6"/><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/><circle cx="6" cy="18" r="1.6"/><circle cx="12" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/></svg>',
+    ruler: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M7 8v3M11 8v4M15 8v3M19 8v2" stroke-linecap="round"/></svg>',
+    sci: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13h2.5l2.5 6 4-14h9"/></svg>',
+    bs: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="M8.5 5H20a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H8.5L2.5 12z"/><path d="m11.5 9.5 5 5M16.5 9.5l-5 5"/></svg>',
+  };
+  const KEYS = [['C', 'r'], ['( )', 'g'], ['%', 'g pct'], ['÷', 'g'], '7', '8', '9', ['×', 'g'], '4', '5', '6', ['−', 'g'], '1', '2', '3', ['+', 'g'], ['+/−', 's'], '0', ',', ['=', 'eq']];
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const ops = (s) => esc(s).replace(/[×÷−+%()]/g, (c) => `<span class="ph-op">${c}</span>`);
+  document.querySelectorAll('.phone').forEach((el) => {
+    const d = el.dataset, mode = +d.mode || 0, hist = d.view === 'hist', tap = d.tap || '';
+    const tool = (name, icon) => `<span class="${name}${tap === name ? ' tap' : ''}${!mode && (name === 'hist' || name === 'ruler') ? ' off' : ''}">${I[icon]}</span>`;
+    const keys = KEYS.map((k) => {
+      const [label, cls] = Array.isArray(k) ? k : [k, ''];
+      return `<span class="ph-k ${cls}${tap === label ? ' tap' : ''}">${label}${label === '%' ? '<i class="mb"></i><i class="mt"></i>' : ''}</span>`;
+    }).join('');
+    el.setAttribute('aria-hidden', 'true');
+    el.classList.toggle('crop', 'crop' in d);
+    el.innerHTML = `<div class="ph-scr m${mode}"><div class="ph-disp">${mode && d.peek !== undefined ? '<i class="ph-dot"></i>' : ''}<div class="ph-peek">${esc(mode ? d.peek || '' : '')}</div><div class="ph-expr">${ops(d.expr || '')}</div><div class="ph-prev">${esc(d.prev || '')}</div></div>` +
+      `<div class="ph-tools">${tool('hist', hist ? 'pad' : 'hist')}${tool('ruler', 'ruler')}<span>${I.sci}</span><span class="sp"></span><span class="bs">${I.bs}</span></div><div class="ph-div"></div>` +
+      ('crop' in d ? '' : hist ? `<div class="ph-hist">${el.innerHTML}</div>` : `<div class="ph-keys">${keys}</div>`) + '</div>';
+  });
 })();
 </script>
 {{ACTIVATE}}
