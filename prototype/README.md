@@ -84,3 +84,16 @@ All'avvio il server stampa gli indirizzi per la rete locale. Telefoni e Mac devo
 - **Lingua:** solo italiano (`WIKI_LANG=en` per l'inglese, non testato).
 - **Force:** c'è solo F5. "Riga più in basso" conta solo le righe di testo: se sotto c'è una tabella o un'immagine, scegli un'altra uscita. Le righe sono quelle del telefono dello spettatore: se gira il telefono o cambia la dimensione del testo, la pagina manda una nuova schermata. Le istruzioni contano solo le righe di paragrafi ed elenchi, non titoli, tabelle e didascalie.
 - **Mancano ancora:** force F1, preset, notifiche push, PeekSmith e NFC.
+
+## Google (SEO del sito di copertura)
+
+Solo la home `/` (Enciclometro) è indicizzabile. Copia di Wikipedia, calcolatrice e API hanno `X-Robots-Tag: noindex`; con `COVER_STYLE=wiki` anche la copertura è `noindex`, perché una pagina con la grafica di Wikipedia verrebbe segnalata da Google come sito ingannevole e lo spettatore vedrebbe la schermata rossa di avviso.
+
+La pagina ha title, description, canonical, Open Graph, dati strutturati (FAQ) e una risposta testuale con il numero **reale** di voci di Wikipedia, letto dalle API di Wikimedia ogni 6 ore. Servono `robots.txt` e `sitemap.xml`.
+
+Dopo il deploy:
+1. Imposta `PUBLIC_URL` con l'indirizzo https del dominio.
+2. Aggiungi il dominio a Google Search Console, invia `https://tuodominio/sitemap.xml` e richiedi l'indicizzazione della home.
+3. Procurati qualche link verso il sito (profili, blog, forum): senza link esterni la pagina non sale.
+
+Il codice non può garantire la prima pagina: per "quanti articoli ci sono su Wikipedia" i primi risultati sono Wikipedia stessa e siti con molta autorità. Conviene far cercare allo spettatore una frase più specifica, per esempio "enciclometro wikipedia" o "quante parole ci sono su Wikipedia in totale", e tenere sempre il ripiego (URL detto a voce, QR o NFC).

@@ -193,6 +193,27 @@ function store(map, key, v, max = 300) {
   if (map.size > max) map.delete(map.keys().next().value);
   return v;
 }
+// Numero reale di voci dell'edizione configurata, per il testo indicizzabile del sito di copertura.
+// Cache di 6 ore; se Wikimedia non risponde si usa l'ultimo valore noto (o una frase senza numero).
+let liveArticles = { t: 0, n: null };
+async function articleCount() {
+  if (Date.now() - liveArticles.t < 6 * 3600 * 1000) return liveArticles.n;
+  liveArticles.t = Date.now();
+  try {
+    const r = await wiki('/w/api.php?action=query&meta=siteinfo&siprop=statistics&format=json');
+    const n = r.ok && (await r.json()).query.statistics.articles;
+    if (Number.isFinite(n)) liveArticles.n = n;
+  } catch {}
+  return liveArticles.n;
+}
+// Indirizzo pubblico del sito (per canonical e sitemap). PUBLIC_URL ha la precedenza sull'header Host.
+function baseUrl(req) {
+  if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
+  const proto = req.headers['x-forwarded-proto'] === 'https' ? 'https' : 'http';
+  return `${proto}://${String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').replace(/[^\w.:-]/g, '')}`;
+}
+const NOINDEX = { 'x-robots-tag': 'noindex, nofollow' };
+
 const summaryCache = new Map();
 async function summary(title) {
   const key = title.replace(/ /g, '_');
@@ -356,6 +377,8 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://x');
     const p = url.pathname;
     const ck = cookies(req);
+    // Solo la home del sito di copertura è indicizzabile: copia di Wikipedia, calcolatrice e API mai.
+    if (!['/', '/robots.txt', '/sitemap.xml'].includes(p)) res.setHeader('x-robots-tag', 'noindex, nofollow');
 
     // Sito di copertura: crea (o riusa) la sessione e mostra il numero-codice.
     if (p === '/' && req.method === 'GET') {
@@ -369,12 +392,42 @@ const server = http.createServer(async (req, res) => {
       const secure = req.headers['x-forwarded-proto'] === 'https' ? '; Secure' : '';
       // COVER_STYLE=stats (default): sito di statistiche indipendente con link "Visita Wikipedia".
       // COVER_STYLE=wiki: pagina "Statistiche di Wikipedia" nella grafica di Wikipedia.
-      const html = COVER_STYLE === 'wiki' && fs.existsSync(TEMPLATE_FILE)
-        ? coverPage(fmt(encode(s.code))).html
-        : render('cover.html', { TOTAL: fmt(encode(s.code)), WIKI_LINK: '/wiki/' + MAIN_PAGE });
+      const wikiStyle = COVER_STYLE === 'wiki' && fs.existsSync(TEMPLATE_FILE);
+      let html;
+      if (wikiStyle) html = coverPage(fmt(encode(s.code))).html;
+      else {
+        const n = await articleCount();
+        const answer = n
+          ? `Secondo le statistiche ufficiali di Wikimedia, oggi Wikipedia in ${LANG === 'it' ? 'italiano' : 'lingua ' + LANG} conta ${fmt(n)} articoli. Il numero cresce ogni giorno con le nuove voci create dagli utenti.`
+          : 'Il numero di articoli di Wikipedia cresce ogni giorno con le nuove voci create dagli utenti; le statistiche ufficiali sono pubblicate da Wikimedia.';
+        const base = baseUrl(req);
+        const ld = {
+          '@context': 'https://schema.org',
+          '@graph': [
+            { '@type': 'WebSite', name: 'Enciclometro', url: base + '/', inLanguage: 'it' },
+            { '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: 'Quanti articoli ci sono su Wikipedia?', acceptedAnswer: { '@type': 'Answer', text: answer } }] },
+          ],
+        };
+        html = render('cover.html', {
+          TOTAL: fmt(encode(s.code)),
+          WIKI_LINK: '/wiki/' + MAIN_PAGE,
+          BASE: esc(base),
+          ARTICLES_LINE: esc(answer),
+          JSONLD: JSON.stringify(ld).replace(/</g, '\\u003c'),
+        });
+      }
       return send(res, 200, html, undefined, {
         'set-cookie': `lm=${s.code}; Path=/; Max-Age=${SESSION_TTL / 1000}; SameSite=Lax; HttpOnly${secure}`,
+        // La copertura in grafica Wikipedia non va mai indicizzata: Google la tratterebbe come sito ingannevole.
+        ...(wikiStyle ? NOINDEX : {}),
       });
+    }
+    if (p === '/robots.txt') {
+      return send(res, 200, `User-agent: *\nAllow: /$\nDisallow: /wiki/\nDisallow: /w/\nDisallow: /api/\n\nSitemap: ${baseUrl(req)}/sitemap.xml\n`, 'text/plain; charset=utf-8');
+    }
+    if (p === '/sitemap.xml') {
+      const day = new Date().toISOString().slice(0, 10);
+      return send(res, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(baseUrl(req))}/</loc><lastmod>${day}</lastmod><changefreq>daily</changefreq></url></urlset>\n`, 'application/xml; charset=utf-8');
     }
     if (p === '/healthz') return send(res, 200, 'ok', 'text/plain');
 

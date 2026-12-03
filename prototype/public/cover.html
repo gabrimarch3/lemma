@@ -3,8 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Enciclometro — Quanto è grande Wikipedia?</title>
-<meta name="description" content="Quante pagine ci sono su Wikipedia? Statistiche e stime sulle dimensioni dell'enciclopedia libera.">
+<title>Quanti articoli ci sono su Wikipedia? Statistiche aggiornate | Enciclometro</title>
+<meta name="description" content="Quanti articoli ci sono su Wikipedia? Numero di voci in italiano, pagine totali in tutte le lingue e parole medie per voce, aggiornati ogni giorno.">
+<link rel="canonical" href="{{BASE}}/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Enciclometro">
+<meta property="og:title" content="Quanti articoli ci sono su Wikipedia?">
+<meta property="og:description" content="Voci, pagine e parole di Wikipedia: le statistiche aggiornate ogni giorno.">
+<meta property="og:url" content="{{BASE}}/">
+<meta property="og:locale" content="it_IT">
+<script type="application/ld+json">{{JSONLD}}</script>
 <style>
   :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --muted:#6b7385; --accent:#2f6fde; --line:#e3e6ec; }
   * { box-sizing:border-box; }
@@ -34,7 +42,7 @@
 <body>
 <header><div class="logo">E</div><b>Enciclometro</b></header>
 <main>
-  <h1>Quante pagine ci sono su Wikipedia?</h1>
+  <h1>Quanti articoli ci sono su Wikipedia?</h1>
   <p class="lead">Le dimensioni dell'enciclopedia libera, stimate ogni giorno su tutte le edizioni linguistiche.</p>
 
   <div class="card">
@@ -55,6 +63,10 @@
   </div>
 
   <article>
+    <h2>Quanti articoli ci sono su Wikipedia in italiano?</h2>
+    <p>{{ARTICLES_LINE}}</p>
+    <h2>Differenza tra articoli e pagine</h2>
+    <p>Gli articoli (o voci) sono le pagine enciclopediche vere e proprie. Le pagine totali comprendono anche discussioni, redirect, categorie, file e pagine di servizio, per questo sono molte di più.</p>
     <h2>Come si calcola?</h2>
     <p>Sommiamo le pagine di ogni edizione linguistica, incluse voci, discussioni e pagine di servizio. Il numero cambia continuamente perché ogni minuto vengono create e modificate centinaia di pagine.</p>
     <h2>E le parole?</h2>
