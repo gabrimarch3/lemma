@@ -2,8 +2,8 @@
 // Dopo questo passaggio il server non scarica più pagine HTML né CSS da Wikipedia: usa solo le API REST.
 //
 // Uso:
-//   LEMMA_CONTACT=tua-email@esempio.it node prototype/scripts/vendor-skin.js
-//   LEMMA_CONTACT=... node prototype/scripts/vendor-skin.js --template-from pagina.html   (template da file locale)
+//   LEMMA_CONTACT=tua-email@esempio.it node scripts/vendor-skin.cjs
+//   LEMMA_CONTACT=... node scripts/vendor-skin.cjs --template-from pagina.html   (template da file locale)
 //
 // Rispetta la policy Wikimedia: User-Agent onesto con contatto, poche richieste, una alla volta.
 const fs = require('fs');
@@ -14,7 +14,7 @@ const WIKI = `https://${LANG}.wikipedia.org`;
 const SAMPLE = 'Colosseo'; // pagina di esempio da cui ricavare la struttura
 const CONTACT = process.env.LEMMA_CONTACT;
 if (!CONTACT && require.main === module) {
-  console.error('Imposta LEMMA_CONTACT con il tuo contatto (email dedicata o URL). Esempio:\n  LEMMA_CONTACT=lemma@esempio.it node prototype/scripts/vendor-skin.js');
+  console.error('Imposta LEMMA_CONTACT con il tuo contatto (email dedicata o URL). Esempio:\n  LEMMA_CONTACT=lemma@esempio.it node scripts/vendor-skin.cjs');
   process.exit(1);
 }
 const UA = `LemmaPrototype/0.2 (${CONTACT}) one-time skin download`;

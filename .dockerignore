@@ -1,5 +1,12 @@
+node_modules
 .git
-.claude
+.github
 .env
+.env.*
+test
+docs
+data
+*.md
+scripts
+.claude
 **/.DS_Store
-prototype/scripts/*.py
