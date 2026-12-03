@@ -50,6 +50,7 @@
 <script>
 (() => {
   const T = {{I18N}};
+  const NEXT = {{NEXT}};
   const $ = (id) => document.getElementById(id);
   let needNew = false;
   $('f').addEventListener('submit', async (e) => {
@@ -66,7 +67,7 @@
       r = await fetch('/api/auth/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((x) => x.json());
     } catch { r = { error: 'network' }; }
     $('go').disabled = false;
-    if (r.ok) { location.replace('/app/'); return; }
+    if (r.ok) { location.replace(NEXT); return; }
     if (r.error === 'needNew') {
       needNew = true;
       $('step1').classList.add('hidden');

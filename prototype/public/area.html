@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fafbfc">
+<title>{{t:area.title}} — {{PRODUCT}}</title>
+<style>
+  @font-face { font-family:"Inter Tight"; src:url(/assets/fonts/inter-tight-latin-400-normal.woff2) format("woff2"); font-weight:400; font-display:swap; }
+  @font-face { font-family:"Inter Tight"; src:url(/assets/fonts/inter-tight-latin-500-normal.woff2) format("woff2"); font-weight:500; font-display:swap; }
+  @font-face { font-family:"Inter Tight"; src:url(/assets/fonts/inter-tight-latin-600-normal.woff2) format("woff2"); font-weight:600; font-display:swap; }
+  :root { --bg:#fafbfc; --card:#fff; --ink:#0e1116; --mute:#4b5361; --line:#e6e8ec; --accent:#3b5bdb; --soft:#eef2ff; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; scroll-padding-top:96px; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16.5px/1.65 "Inter Tight", Inter, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
+  a { color:var(--accent); }
+  header { position:sticky; top:0; z-index:10; padding:12px 16px 0; }
+  header nav { max-width:1120px; margin:0 auto; height:58px; padding:0 8px 0 16px; display:flex; align-items:center; gap:12px; background:rgba(255,255,255,.82); backdrop-filter:saturate(1.6) blur(16px); -webkit-backdrop-filter:saturate(1.6) blur(16px); border:1px solid rgba(14,17,22,.08); border-radius:16px; box-shadow:0 12px 32px -18px rgba(14,17,22,.2); }
+  .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:18px; letter-spacing:-.02em; }
+  .brand small { font-weight:500; color:var(--mute); font-size:14px; letter-spacing:0; }
+  .sp { flex:1; }
+  .btn { display:inline-flex; align-items:center; gap:8px; min-height:42px; padding:0 16px; border-radius:11px; font:inherit; font-size:15px; font-weight:500; text-decoration:none; border:0; cursor:pointer; }
+  .btn.dark { background:var(--ink); color:#fff; }
+  .btn.ghost { background:transparent; color:var(--ink); }
+  .btn.ghost:hover { background:#f1f3f6; }
+  @media (max-width:560px) { .brand small, .hide-s { display:none; } }
+
+  .wrap { max-width:1120px; margin:0 auto; padding:32px 16px 80px; display:grid; grid-template-columns:220px minmax(0,1fr); gap:56px; }
+  @media (max-width:880px) { .wrap { grid-template-columns:1fr; gap:24px; } }
+  aside { position:sticky; top:96px; align-self:start; }
+  aside b { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); margin:8px 0 10px 12px; }
+  aside a { display:block; padding:7px 12px; border-radius:9px; color:var(--mute); text-decoration:none; font-size:15px; }
+  aside a:hover { background:#f1f3f6; color:var(--ink); }
+  @media (max-width:880px) {
+    aside { position:static; display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
+    aside b { display:none; }
+    aside a { white-space:nowrap; border:1px solid var(--line); background:#fff; }
+  }
+
+  .hello { background:var(--ink); color:#fff; border-radius:20px; padding:28px; display:flex; flex-wrap:wrap; gap:20px; align-items:center; justify-content:space-between; margin-bottom:40px; }
+  .hello h1 { margin:0 0 4px; font-size:clamp(24px, 3vw, 30px); letter-spacing:-.025em; line-height:1.15; }
+  .hello p { margin:0; color:#a8b0bd; font-size:15px; }
+  .hello .btn { background:#fff; color:var(--ink); font-weight:600; min-height:46px; }
+
+  article { max-width:720px; }
+  article section { padding-bottom:32px; margin-bottom:40px; border-bottom:1px solid var(--line); }
+  article section:last-child { border-bottom:0; }
+  h2 { font-size:clamp(24px, 2.6vw, 30px); letter-spacing:-.025em; line-height:1.15; margin:0 0 16px; }
+  h3 { font-size:18px; letter-spacing:-.01em; margin:30px 0 8px; }
+  p { margin:0 0 14px; }
+  ul, ol { margin:0 0 14px; padding-left:22px; }
+  li { margin:6px 0; }
+  ol.steps { list-style:none; padding:0; counter-reset:s; }
+  ol.steps > li { counter-increment:s; position:relative; padding:14px 16px 14px 56px; margin:10px 0; background:var(--card); border:1px solid var(--line); border-radius:14px; }
+  ol.steps > li::before { content:counter(s); position:absolute; left:16px; top:14px; width:26px; height:26px; border-radius:50%; background:var(--soft); color:var(--accent); font-weight:600; font-size:14px; display:grid; place-items:center; }
+  kbd { font:600 13px/1 ui-monospace, Menlo, monospace; background:#fff; border:1px solid #d9dde3; border-bottom-width:2px; border-radius:6px; padding:2px 7px; }
+  code { font:14px ui-monospace, Menlo, monospace; background:#f1f3f6; border-radius:6px; padding:2px 6px; word-break:break-all; }
+  q { font-style:italic; }
+  .note { background:var(--soft); border-radius:12px; padding:14px 16px; color:#26326b; font-size:15px; }
+  dl { margin:0; }
+  dt { font-weight:600; margin-top:18px; }
+  dd { margin:4px 0 0; color:var(--mute); }
+</style>
+</head>
+<body>
+<header>
+  <nav aria-label="{{t:area.title}}">
+    <a class="brand" href="/area/">
+      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 30 30"><rect x="1" y="1" width="28" height="28" rx="8" fill="#0e1116"/><path d="M10 8.5v13h10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20.5" cy="10" r="2.2" fill="#91a7ff"/></svg>
+      {{PRODUCT}} <small>· {{t:area.title}}</small>
+    </a>
+    <span class="sp"></span>
+    {{LANG_SWITCH}}
+    <a class="btn dark" href="/app/">{{t:area.openApp}}</a>
+    <form method="post" action="/api/auth/logout" style="margin:0"><button class="btn ghost hide-s">{{t:area.logout}}</button></form>
+  </nav>
+</header>
+
+<div class="wrap">
+  <aside aria-label="{{t:area.toc}}">
+    <b>{{t:area.toc}}</b>
+    <a href="#prima">{{t:area.toc.before}}</a>
+    <a href="#metodo">{{t:area.toc.method}}</a>
+    <a href="#forzatura">{{t:area.toc.force}}</a>
+    <a href="#routine">{{t:area.toc.routines}}</a>
+    <a href="#problemi">{{t:area.toc.problems}}</a>
+    <a href="#account">{{t:area.toc.account}}</a>
+  </aside>
+
+  <main>
+    <div class="hello">
+      <div>
+        <h1>{{t:area.hello}}</h1>
+        <p>{{t:area.lead}}</p>
+      </div>
+      <a class="btn" href="/app/">{{t:area.openApp}} →</a>
+    </div>
+    <article>
+{{GUIDE}}
+    </article>
+  </main>
+</div>
+</body>
+</html>

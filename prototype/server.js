@@ -29,6 +29,9 @@ const SALES = {
   price: process.env.SALES_PRICE || '49 €',
   devicePrice: process.env.SALES_DEVICE_PRICE || '19 €',
 };
+// Sito di copertura, citato nella guida riservata: indirizzo pubblico e ricerca Google da far fare allo spettatore.
+const COVER_URL = (process.env.COVER_URL || '').replace(/\/+$/, '');
+const COVER_QUERY = process.env.COVER_QUERY || 'quanti articoli ci sono su Wikipedia';
 const accounts = require('./accounts');
 const i18n = require('./i18n');
 const COVER_TITLE = 'Statistiche di Wikipedia';
@@ -400,6 +403,11 @@ function pageVars(req) {
 // Valori grezzi: i18n.render fa l'escape dopo averli inseriti nel testo.
 const salesParams = { product: PRODUCT, price: SALES.price, devicePrice: SALES.devicePrice };
 
+function sendLogin(req, res, url, ck, next) {
+  const vars = { ...pageVars(req), NEXT: JSON.stringify(next) };
+  send(res, 200, i18n.render(tpl('login.html'), i18n.pick(url, ck, req), vars, salesParams), undefined, { 'x-lm-login': '1' });
+}
+
 // Ritorna true se la richiesta è stata gestita.
 async function handleApp(req, res, url, p, ck) {
   // Pagina di vendita.
@@ -430,7 +438,34 @@ async function handleApp(req, res, url, p, ck) {
   if (p === '/app') { send(res, 301, '', undefined, { location: '/app/' }); return true; }
   if (p === '/app/') {
     if (accounts.authenticate(ck.lms)) send(res, 200, tpl('performer.html'));
-    else send(res, 200, i18n.render(tpl('login.html'), i18n.pick(url, ck, req), pageVars(req), salesParams), undefined, { 'x-lm-login': '1' });
+    else sendLogin(req, res, url, ck, '/app/');
+    return true;
+  }
+  // Area riservata: la guida con il metodo, solo per chi ha fatto l'accesso.
+  if (p === '/area') { send(res, 301, '', undefined, { location: '/area/' }); return true; }
+  if (p === '/area/') {
+    const acct = accounts.authenticate(ck.lms);
+    if (!acct) { sendLogin(req, res, url, ck, '/area/'); return true; }
+    const lang = i18n.pick(url, ck, req);
+    const base = baseUrl(req);
+    const cover = COVER_URL || (APP_HOST ? '' : base);
+    const guideVars = {
+      APP_URL: esc(base + '/app/'),
+      COVER_URL: esc(cover || '[indirizzo del sito di copertura: imposta COVER_URL]'),
+      COVER_HOST: esc(cover.replace(/^https?:\/\//, '') || '[COVER_URL]'),
+      COVER_QUERY: esc(COVER_QUERY),
+      CONTACT_URL: esc(SALES.contact),
+    };
+    const gf = path.join(__dirname, 'guide', lang + '.html');
+    const guide = fs.readFileSync(fs.existsSync(gf) ? gf : path.join(__dirname, 'guide', i18n.DEFAULT + '.html'), 'utf8')
+      .replace(/\{\{(\w+)\}\}/g, (_, k) => (k in guideVars ? guideVars[k] : ''));
+    const name = acct.name || acct.user;
+    send(res, 200, i18n.render(tpl('area.html'), lang, { ...pageVars(req), GUIDE: guide }, { ...salesParams, name }));
+    return true;
+  }
+  if (p === '/api/auth/logout' && req.method === 'POST') {
+    // Esce solo da questo browser: il dispositivo resta registrato e può rientrare.
+    send(res, 303, '', undefined, { location: '/area/', 'set-cookie': cookie(req, 'lms', '', 0) });
     return true;
   }
   if (p.startsWith('/app/') && PWA_FILES[p.slice(5)]) {

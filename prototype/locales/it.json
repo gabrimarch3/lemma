@@ -90,5 +90,17 @@
   "req.2": "Per lo spettatore: qualsiasi smartphone.",
   "req.3": "Per entrambi: una connessione internet.",
   "cta.title": "La prossima voce la sceglie il tuo pubblico.",
-  "cta.button": "Acquista {product}"
+  "cta.button": "Acquista {product}",
+  "area.title": "Area riservata",
+  "area.hello": "Ciao {name}",
+  "area.lead": "Qui trovi il metodo completo, le routine e le soluzioni ai problemi più comuni.",
+  "area.openApp": "Apri la calcolatrice",
+  "area.logout": "Esci",
+  "area.toc": "Indice",
+  "area.toc.before": "Prima dello spettacolo",
+  "area.toc.method": "Il metodo",
+  "area.toc.force": "La forzatura",
+  "area.toc.routines": "Routine",
+  "area.toc.problems": "Se qualcosa non va",
+  "area.toc.account": "Il tuo account"
 }

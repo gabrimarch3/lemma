@@ -149,7 +149,9 @@ Apri dal telefono (Chrome): ${APP_URL}
 Nome utente: ${a.user}
 Password: ${password}
 
-Al primo accesso ti chiederà di scegliere una password tua. L'account si collega al telefono da cui entri: poi aggiungilo alla schermata Home dal menu ⋮ → Installa app.`;
+Al primo accesso ti chiederà di scegliere una password tua. L'account si collega al telefono da cui entri: poi aggiungilo alla schermata Home dal menu ⋮ → Installa app.
+
+Metodo completo e routine: ${APP_URL.replace(/app\/$/, 'area/')}`;
     $('dlg').showModal();
   }
   $('dCopy').onclick = () => navigator.clipboard.writeText($('dMsg').textContent).then(() => { $('dCopy').textContent = 'Copiato ✓'; setTimeout(() => ($('dCopy').textContent = 'Copia messaggio'), 1500); });
