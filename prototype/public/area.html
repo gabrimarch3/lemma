@@ -6,100 +6,119 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#fafbfc">
 <title>{{t:area.title}} — {{PRODUCT}}</title>
+<link rel="stylesheet" href="/assets/site.css">
 <style>
-  @font-face { font-family:"Inter Tight"; src:url(/assets/fonts/inter-tight-latin-400-normal.woff2) format("woff2"); font-weight:400; font-display:swap; }
-  @font-face { font-family:"Inter Tight"; src:url(/assets/fonts/inter-tight-latin-500-normal.woff2) format("woff2"); font-weight:500; font-display:swap; }
-  @font-face { font-family:"Inter Tight"; src:url(/assets/fonts/inter-tight-latin-600-normal.woff2) format("woff2"); font-weight:600; font-display:swap; }
-  :root { --bg:#fafbfc; --card:#fff; --ink:#0e1116; --mute:#4b5361; --line:#e6e8ec; --accent:#3b5bdb; --soft:#eef2ff; }
-  * { box-sizing:border-box; }
-  html { scroll-behavior:smooth; scroll-padding-top:96px; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16.5px/1.65 "Inter Tight", Inter, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing:antialiased; }
-  a { color:var(--accent); }
-  header { position:sticky; top:0; z-index:10; padding:12px 16px 0; }
-  header nav { max-width:1120px; margin:0 auto; height:58px; padding:0 8px 0 16px; display:flex; align-items:center; gap:12px; background:rgba(255,255,255,.82); backdrop-filter:saturate(1.6) blur(16px); -webkit-backdrop-filter:saturate(1.6) blur(16px); border:1px solid rgba(14,17,22,.08); border-radius:16px; box-shadow:0 12px 32px -18px rgba(14,17,22,.2); }
-  .brand { display:flex; align-items:center; gap:10px; text-decoration:none; color:var(--ink); font-weight:600; font-size:18px; letter-spacing:-.02em; }
-  .brand small { font-weight:500; color:var(--mute); font-size:14px; letter-spacing:0; }
-  .sp { flex:1; }
-  .btn { display:inline-flex; align-items:center; gap:8px; min-height:42px; padding:0 16px; border-radius:11px; font:inherit; font-size:15px; font-weight:500; text-decoration:none; border:0; cursor:pointer; }
-  .btn.dark { background:var(--ink); color:#fff; }
-  .btn.ghost { background:transparent; color:var(--ink); }
-  .btn.ghost:hover { background:#f1f3f6; }
-  @media (max-width:560px) { .brand small, .hide-s { display:none; } }
-
-  .wrap { max-width:1120px; margin:0 auto; padding:32px 16px 80px; display:grid; grid-template-columns:220px minmax(0,1fr); gap:56px; }
-  @media (max-width:880px) { .wrap { grid-template-columns:1fr; gap:24px; } }
-  aside { position:sticky; top:96px; align-self:start; }
-  aside b { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--mute); margin:8px 0 10px 12px; }
-  aside a { display:block; padding:7px 12px; border-radius:9px; color:var(--mute); text-decoration:none; font-size:15px; }
-  aside a:hover { background:#f1f3f6; color:var(--ink); }
-  @media (max-width:880px) {
-    aside { position:static; display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
-    aside b { display:none; }
-    aside a { white-space:nowrap; border:1px solid var(--line); background:#fff; }
-  }
-
-  .hello { background:var(--ink); color:#fff; border-radius:20px; padding:28px; display:flex; flex-wrap:wrap; gap:20px; align-items:center; justify-content:space-between; margin-bottom:40px; }
-  .hello h1 { margin:0 0 4px; font-size:clamp(24px, 3vw, 30px); letter-spacing:-.025em; line-height:1.15; }
-  .hello p { margin:0; color:#a8b0bd; font-size:15px; }
-  .hello .btn { background:#fff; color:var(--ink); font-weight:600; min-height:46px; }
-
-  article { max-width:720px; }
-  article section { padding-bottom:32px; margin-bottom:40px; border-bottom:1px solid var(--line); }
-  article section:last-child { border-bottom:0; }
-  h2 { font-size:clamp(24px, 2.6vw, 30px); letter-spacing:-.025em; line-height:1.15; margin:0 0 16px; }
-  h3 { font-size:18px; letter-spacing:-.01em; margin:30px 0 8px; }
-  p { margin:0 0 14px; }
-  ul, ol { margin:0 0 14px; padding-left:22px; }
-  li { margin:6px 0; }
-  ol.steps { list-style:none; padding:0; counter-reset:s; }
-  ol.steps > li { counter-increment:s; position:relative; padding:14px 16px 14px 56px; margin:10px 0; background:var(--card); border:1px solid var(--line); border-radius:14px; }
-  ol.steps > li::before { content:counter(s); position:absolute; left:16px; top:14px; width:26px; height:26px; border-radius:50%; background:var(--soft); color:var(--accent); font-weight:600; font-size:14px; display:grid; place-items:center; }
-  kbd { font:600 13px/1 ui-monospace, Menlo, monospace; background:#fff; border:1px solid #d9dde3; border-bottom-width:2px; border-radius:6px; padding:2px 7px; }
-  code { font:14px ui-monospace, Menlo, monospace; background:#f1f3f6; border-radius:6px; padding:2px 6px; word-break:break-all; }
-  q { font-style:italic; }
-  .note { background:var(--soft); border-radius:12px; padding:14px 16px; color:#26326b; font-size:15px; }
-  dl { margin:0; }
-  dt { font-weight:600; margin-top:18px; }
-  dd { margin:4px 0 0; color:var(--mute); }
+  main { max-width:1120px; margin:0 auto; padding:40px 16px 96px; display:flex; flex-direction:column; gap:24px; }
+  .hello { position:relative; overflow:hidden; border-radius:24px; padding:clamp(28px, 4vw, 48px); display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:32px; }
+  .hello::before { content:""; position:absolute; inset:0; background-image:radial-gradient(rgba(145,167,255,.16) 1px, transparent 1px); background-size:16px 16px; -webkit-mask-image:linear-gradient(90deg, transparent 30%, #000 100%); mask-image:linear-gradient(90deg, transparent 30%, #000 100%); }
+  .hello > * { position:relative; }
+  .hello .copy { display:flex; flex-direction:column; gap:14px; max-width:560px; }
+  .badge { align-self:flex-start; display:inline-flex; align-items:center; gap:8px; font-size:13px; font-weight:500; color:#c7d2fe; background:rgba(145,167,255,.12); border:1px solid rgba(145,167,255,.25); padding:5px 12px; border-radius:999px; }
+  .badge::before { content:""; width:6px; height:6px; border-radius:50%; background:#69db7c; }
+  .hello h1 { font-family:var(--display); font-weight:600; font-size:clamp(34px, 4.4vw, 52px); line-height:1.02; letter-spacing:-.035em; }
+  .hello p { font-size:17px; }
+  .hello .ctas { display:flex; flex-wrap:wrap; gap:10px; }
+  .hello .btn { min-height:50px; }
+  .cols { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(480px, 100%), 1fr)); gap:24px; align-items:start; }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:20px; padding:28px; display:flex; flex-direction:column; gap:16px; }
+  .panel-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+  .panel-head a, .go { font-size:14px; font-weight:600; text-decoration:none; }
+  .steps { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:4px; }
+  .steps li { display:flex; gap:14px; align-items:flex-start; padding:14px; border-radius:14px; background:var(--bg); }
+  .steps li > span:first-child { flex:none; width:28px; height:28px; border-radius:50%; background:var(--soft); color:var(--accent-2); display:grid; place-items:center; font-size:14px; font-weight:600; }
+  .steps li div { display:flex; flex-direction:column; gap:2px; flex:1; }
+  .steps li div span { color:var(--mute); font-size:15px; }
+  .go { flex:none; align-self:center; padding:10px 12px; min-height:44px; display:inline-flex; align-items:center; }
+  .shortcuts { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(190px, 100%), 1fr)); gap:10px; }
+  .shortcuts a { text-decoration:none; color:var(--ink); border:1px solid var(--line); border-radius:14px; padding:14px 16px; display:flex; flex-direction:column; gap:2px; }
+  .shortcuts a:hover { border-color:#c9ceda; color:var(--ink); }
+  .shortcuts span { color:var(--mute); font-size:14px; }
+  .dev { display:flex; align-items:center; gap:14px; padding:14px; border-radius:14px; background:var(--bg); border:1px solid #eef0f3; }
+  .dev .ico { flex:none; width:40px; height:40px; border-radius:12px; background:var(--ink); color:#fff; display:grid; place-items:center; }
+  .dev div { display:flex; flex-direction:column; flex:1; min-width:0; }
+  .dev div span { color:var(--mute); font-size:14px; }
+  .dev .on { flex:none; font-size:12.5px; font-weight:600; color:#2b8a3e; background:#ebfbee; padding:4px 10px; border-radius:999px; }
+  .help { background:var(--soft); border-radius:20px; padding:28px; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:20px; }
+  .help h2 { color:#1e2a6b; }
+  .help p { color:#2f3a73; font-size:15px; margin-top:4px; }
+  .help .btn { min-height:46px; font-size:15px; }
 </style>
 </head>
 <body>
-<header>
-  <nav aria-label="{{t:area.title}}">
+<header class="top">
+  <nav class="bar" aria-label="{{t:area.title}}">
     <a class="brand" href="/area/">
-      <svg aria-hidden="true" width="28" height="28" viewBox="0 0 30 30"><rect x="1" y="1" width="28" height="28" rx="8" fill="#0e1116"/><path d="M10 8.5v13h10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20.5" cy="10" r="2.2" fill="#91a7ff"/></svg>
-      {{PRODUCT}} <small>· {{t:area.title}}</small>
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30"><rect x="1" y="1" width="28" height="28" rx="8" fill="#0e1116"/><path d="M10 8.5v13h10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20.5" cy="10" r="2.2" fill="#91a7ff"/></svg>
+      <span>{{PRODUCT}}</span>
     </a>
-    <span class="sp"></span>
-    {{LANG_SWITCH}}
-    <a class="btn dark" href="/app/">{{t:area.openApp}}</a>
-    <form method="post" action="/api/auth/logout" style="margin:0"><button class="btn ghost hide-s">{{t:area.logout}}</button></form>
+    <div class="links">
+      <a href="/area/" aria-current="page">{{t:area.title}}</a>
+      <a href="/area/guida/">{{t:area.nav.guide}}</a>
+      <a href="#assistenza">{{t:area.nav.help}}</a>
+    </div>
+    <div class="end">
+      {{LANG_SWITCH}}
+      <span class="who hide-s"><span class="avatar" aria-hidden="true">{{AVATAR}}</span>{{NAME}}</span>
+      <form method="post" action="/api/auth/logout" style="margin:0"><button class="outline">{{t:area.logout}}</button></form>
+    </div>
   </nav>
 </header>
 
-<div class="wrap">
-  <aside aria-label="{{t:area.toc}}">
-    <b>{{t:area.toc}}</b>
-    <a href="#prima">{{t:area.toc.before}}</a>
-    <a href="#metodo">{{t:area.toc.method}}</a>
-    <a href="#forzatura">{{t:area.toc.force}}</a>
-    <a href="#routine">{{t:area.toc.routines}}</a>
-    <a href="#problemi">{{t:area.toc.problems}}</a>
-    <a href="#account">{{t:area.toc.account}}</a>
-  </aside>
-
-  <main>
-    <div class="hello">
-      <div>
-        <h1>{{t:area.hello}}</h1>
-        <p>{{t:area.lead}}</p>
-      </div>
-      <a class="btn" href="/app/">{{t:area.openApp}} →</a>
+<main>
+  <section class="hello dark">
+    <div class="copy">
+      <span class="badge">{{BADGE}}</span>
+      <h1>{{t:area.hello}}</h1>
+      <p class="mute">{{t:area.lead}}</p>
     </div>
-    <article>
-{{GUIDE}}
-    </article>
-  </main>
-</div>
+    <div class="ctas">
+      <a class="btn white" href="/app/">
+        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M9 12h.01M12 12h.01M15 12h.01M9 15.5h.01M12 15.5h.01M15 15.5h.01M9 19h.01M12 19h.01M15 19h.01"/></svg>
+        {{t:area.openApp}}
+      </a>
+      <a class="btn ghost-dark" href="/area/guida/">{{t:area.readGuide}}</a>
+    </div>
+  </section>
+
+  <div class="cols">
+    <section class="panel" aria-labelledby="passi">
+      <div class="panel-head"><h2 class="h3" id="passi">{{t:area.steps.title}}</h2><span class="mute" style="font-size:14px">{{t:area.steps.once}}</span></div>
+      <ol class="steps">
+        <li><span>1</span><div><b>{{t:area.steps.1.t}}</b><span>{{t:area.steps.1.d}}</span></div></li>
+        <li><span>2</span><div><b>{{t:area.steps.2.t}}</b><span>{{t:area.steps.2.d}}</span></div></li>
+        <li><span>3</span><div><b>{{t:area.steps.3.t}}</b><span>{{t:area.steps.3.d}}</span></div><a class="go" href="/area/guida/">{{t:area.open}} →</a></li>
+        <li><span>4</span><div><b>{{t:area.steps.4.t}}</b><span>{{t:area.steps.4.d}}</span></div></li>
+      </ol>
+    </section>
+
+    <div class="stack" style="gap:24px">
+      <section class="panel" aria-labelledby="guida" style="gap:14px">
+        <div class="panel-head"><h2 class="h3" id="guida">{{t:area.guide.title}}</h2><a href="/area/guida/">{{t:area.guide.all}} →</a></div>
+        <div class="shortcuts">
+          <a href="/area/guida/#collegamento"><b>{{t:guide.toc.pairing}}</b><span>{{t:area.guide.pairing}}</span></a>
+          <a href="/area/guida/#peek"><b>{{t:guide.toc.peek}}</b><span>{{t:area.guide.peek}}</span></a>
+          <a href="/area/guida/#forzatura"><b>{{t:guide.toc.force}}</b><span>{{t:area.guide.force}}</span></a>
+          <a href="/area/guida/#routine"><b>{{t:guide.toc.routines}}</b><span>{{t:area.guide.routines}}</span></a>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="disp">
+        <div class="panel-head"><h2 class="h3" id="disp">{{t:area.device.title}}</h2><span class="mute" style="font-size:14px">{{t:area.device.count}}</span></div>
+        {{DEVICES}}
+        <p class="mute" style="font-size:15px">{{t:area.device.help}} <a href="{{CONTACT_URL}}" style="font-weight:600;text-decoration:none">{{t:area.device.write}}</a>{{t:area.device.help2}}</p>
+      </section>
+    </div>
+  </div>
+
+  <section id="assistenza" class="help">
+    <div style="max-width:560px">
+      <h2 class="h3">{{t:area.help.title}}</h2>
+      <p>{{t:area.help.text}}</p>
+    </div>
+    <a class="btn primary" href="{{CONTACT_URL}}">{{t:area.help.cta}} <span aria-hidden="true">→</span></a>
+  </section>
+
+  <p class="mute" style="font-size:13px;margin-top:8px">{{t:area.private}}</p>
+</main>
 </body>
 </html>

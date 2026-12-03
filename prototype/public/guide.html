@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#fafbfc">
+<title>{{t:guide.title}} — {{PRODUCT}}</title>
+<link rel="stylesheet" href="/assets/site.css">
+<style>
+  .head { max-width:1120px; margin:0 auto; padding:56px 16px 40px; display:flex; flex-direction:column; gap:14px; }
+  .head > a { font-size:14px; font-weight:500; text-decoration:none; color:var(--mute); }
+  .head h1 { font-family:var(--display); font-weight:600; font-size:clamp(38px, 5vw, 60px); line-height:1.02; letter-spacing:-.035em; }
+  .head p { color:var(--mute); font-size:19px; max-width:36em; }
+  .body { max-width:1120px; margin:0 auto; padding:0 16px 120px; display:flex; gap:56px; align-items:flex-start; }
+  .toc { position:sticky; top:100px; flex:none; width:220px; display:flex; flex-direction:column; gap:2px; font-size:15px; }
+  .toc b { font-size:12px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); padding:0 12px 10px; }
+  .toc a { color:var(--mute); text-decoration:none; padding:7px 12px; border-radius:9px; }
+  .toc a:hover, .toc a.on { background:var(--chip); color:var(--ink); }
+  @media (max-width:980px) { .toc { display:none; } }
+  article { flex:1; min-width:0; display:flex; flex-direction:column; gap:72px; }
+
+  /* Contenuto della guida */
+  .principle { border-radius:22px; padding:32px; display:flex; flex-direction:column; gap:12px; }
+  .principle .eyebrow { font-size:13px; }
+  .principle p:not(.mute) { font-family:var(--display); font-size:19px; line-height:1.55; letter-spacing:-.01em; }
+  .principle .mute { font-size:15px; }
+  article > section { display:flex; flex-direction:column; gap:20px; }
+  .sh { display:flex; flex-direction:column; gap:6px; }
+  .sh h2 { font-family:var(--display); font-weight:600; font-size:32px; line-height:1.1; letter-spacing:-.03em; }
+  .sh p { margin-top:4px; color:var(--mute); font-size:17px; }
+  .sh p b { color:var(--ink); }
+  .tile { background:#fff; border:1px solid var(--line); border-radius:16px; padding:20px; display:flex; flex-direction:column; gap:6px; }
+  .tile > span, .tile p { color:var(--mute); font-size:15px; }
+  .tile b, .tile strong { color:var(--ink); }
+  .tile.pic { padding:0; overflow:hidden; gap:0; }
+  .tile.pic > div:last-child { padding:18px 20px; display:flex; flex-direction:column; gap:4px; }
+  .vis { height:110px; background:var(--chip); display:grid; place-items:center; padding:0 16px; }
+  .kbd { font-family:var(--mono); font-size:13px; border:1px solid #d9dde3; border-bottom-width:2px; border-radius:6px; padding:1px 6px; background:#fff; color:var(--ink); }
+  .code { font-family:var(--mono); font-size:14px; background:var(--chip); border-radius:6px; padding:2px 7px; color:var(--ink); word-break:break-all; }
+  .gsearch { width:100%; max-width:240px; background:#fff; border-radius:999px; box-shadow:0 2px 8px rgba(14,17,22,.08); padding:10px 14px; display:flex; align-items:center; gap:8px; font-size:13px; color:#202122; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .bubble { background:#fff; border-radius:16px 16px 16px 4px; padding:10px 14px; font-size:13.5px; color:#202122; box-shadow:0 2px 8px rgba(14,17,22,.08); max-width:220px; }
+  .qr { width:64px; height:64px; background:#fff; border-radius:8px; padding:6px; display:grid; grid-template-columns:repeat(5, 1fr); gap:2px; box-shadow:0 2px 8px rgba(14,17,22,.08); }
+  .qr i:nth-child(1), .qr i:nth-child(2), .qr i:nth-child(4), .qr i:nth-child(5), .qr i:nth-child(6), .qr i:nth-child(8), .qr i:nth-child(10), .qr i:nth-child(12), .qr i:nth-child(13), .qr i:nth-child(14), .qr i:nth-child(16), .qr i:nth-child(18), .qr i:nth-child(20), .qr i:nth-child(21), .qr i:nth-child(22), .qr i:nth-child(24), .qr i:nth-child(25) { background:var(--ink); }
+
+  .flow .tile { padding:18px; gap:14px; }
+  .lbl { font-size:12px; font-weight:600; color:var(--mute); letter-spacing:.04em; text-transform:uppercase; }
+  .stat { background:#f6f7f9; border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px; }
+  .stat div { display:flex; flex-direction:column; }
+  .stat small { font-size:11px; color:var(--mute); }
+  .stat b { font-family:var(--display); font-weight:600; font-size:20px; }
+  .calc { background:#fcfcfc; border:1px solid #eceef1; border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; align-items:flex-end; gap:2px; color:var(--ink); }
+  .calc .big { font-size:22px; font-weight:300; letter-spacing:-.01em; }
+  .calc small { font-size:12px; color:#6b7280; }
+  .calc .op { color:#2f7d34; }
+  .linked { display:inline-flex; align-items:center; gap:8px; font-size:14.5px; color:#2b8a3e; font-weight:500; }
+  .wbtn { background:#f6f7f9; border-radius:12px; padding:14px; display:grid; place-items:center; }
+  .wbtn span { background:#2f6fde; color:#fff; font-size:13px; font-weight:600; padding:9px 14px; border-radius:9px; }
+  .note { display:flex; gap:12px; align-items:flex-start; background:var(--soft); border-radius:14px; padding:16px 18px; color:#26326b; font-size:15px; }
+  .note svg { flex:none; margin-top:3px; }
+
+  .peek { background:#fcfcfc; border:1px solid var(--line); border-radius:16px; padding:12px 16px 14px; display:flex; flex-direction:column; gap:14px; }
+  .peek small { font-size:12px; color:#b8b8b8; }
+  .peek b { align-self:flex-end; font-size:30px; font-weight:300; }
+  .row2 { display:flex; flex-wrap:wrap; gap:12px; }
+  .row2 > .tile { flex:1 1 280px; flex-direction:row; gap:14px; align-items:flex-start; padding:18px 20px; }
+  .ic { flex:none; width:40px; height:40px; border-radius:12px; background:var(--chip); display:grid; place-items:center; }
+
+  .lock { background:linear-gradient(160deg, #1b2030, #0e1116); padding:28px 20px; display:flex; flex-direction:column; gap:14px; align-items:center; }
+  .lock > b { font-family:var(--display); color:#fff; font-size:40px; font-weight:500; letter-spacing:-.02em; }
+  .notif { width:100%; max-width:280px; background:rgba(255,255,255,.14); border-radius:16px; padding:12px 14px; color:#fff; display:flex; flex-direction:column; gap:2px; }
+  .notif small { font-size:11px; opacity:.7; }
+  .notif span { font-size:13px; opacity:.85; }
+  .off { background:#000; height:170px; padding:18px 20px; }
+  .off span { font-size:12px; color:#2e2e2e; }
+
+  .hold { position:relative; flex:none; width:64px; height:64px; }
+  .hold svg { position:absolute; inset:0; transform:rotate(-90deg); }
+  .hold circle + circle { animation:hold 1.6s ease-in-out infinite alternate; }
+  .hold span { position:absolute; inset:9px; border-radius:50%; background:var(--chip); display:grid; place-items:center; font-size:20px; color:#c92a2a; }
+  @keyframes hold { from { stroke-dashoffset:126; } to { stroke-dashoffset:0; } }
+  @media (prefers-reduced-motion: reduce) { .hold circle + circle { animation:none; stroke-dashoffset:0; } }
+  .chips { display:flex; gap:8px; flex-wrap:wrap; }
+  .chips span { border:1px solid #d9dde3; border-radius:10px; padding:8px 12px; font-size:14px; color:var(--ink); }
+
+  .input { border:1px solid #d9dde3; border-radius:10px; padding:10px 12px; font-size:15px; color:var(--ink); }
+  .vib { display:flex; align-items:center; gap:14px; }
+  .vib > span:first-child { flex:none; width:72px; display:flex; gap:6px; align-items:center; }
+  .vib i { height:10px; border-radius:5px; background:var(--accent); width:16px; }
+  .vib i.long { width:64px; background:var(--ink); }
+  .say { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap:8px; }
+  .say span { background:#f6f7f9; border-radius:10px; padding:12px 14px; font-size:15px; color:var(--ink); }
+
+  .routine { background:#fff; border:1px solid var(--line); border-radius:18px; padding:24px; display:flex; flex-direction:column; gap:14px; }
+  .routine h3 { font-family:var(--display); font-size:22px; font-weight:600; letter-spacing:-.02em; }
+  .routine ol { margin:0; padding:0; list-style:none; display:flex; flex-direction:column; gap:12px; font-size:15px; counter-reset:r; }
+  .routine li { display:flex; gap:12px; counter-increment:r; }
+  .routine li::before { content:counter(r); flex:none; font-family:var(--display); font-weight:600; color:var(--accent); }
+  .routine li span { color:var(--mute); }
+  .foot { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; border-top:1px solid var(--line); padding-top:28px; }
+  .foot a { font-weight:600; text-decoration:none; font-size:15px; min-height:44px; display:inline-flex; align-items:center; }
+</style>
+</head>
+<body>
+<header class="top">
+  <nav class="bar" aria-label="{{t:area.title}}">
+    <a class="brand" href="/area/">
+      <svg aria-hidden="true" width="30" height="30" viewBox="0 0 30 30"><rect x="1" y="1" width="28" height="28" rx="8" fill="#0e1116"/><path d="M10 8.5v13h10" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="20.5" cy="10" r="2.2" fill="#91a7ff"/></svg>
+      <span>{{PRODUCT}}</span>
+    </a>
+    <div class="links">
+      <a href="/area/">{{t:area.title}}</a>
+      <a href="/area/guida/" aria-current="page">{{t:area.nav.guide}}</a>
+      <a href="/area/#assistenza">{{t:area.nav.help}}</a>
+    </div>
+    <div class="end">
+      {{LANG_SWITCH}}
+      <a class="btn ink" href="/app/">{{t:area.openApp}}</a>
+    </div>
+  </nav>
+</header>
+
+<div class="head">
+  <a href="/area/">← {{t:area.title}}</a>
+  <h1>{{t:guide.title}}</h1>
+  <p>{{t:guide.lead}}</p>
+</div>
+
+<div class="body">
+  <nav class="toc" aria-label="{{t:guide.toc}}" id="toc">
+    <b>{{t:guide.toc}}</b>
+    <a href="#prima">{{t:guide.toc.before}}</a>
+    <a href="#arrivo">{{t:guide.toc.cover}}</a>
+    <a href="#collegamento">{{t:guide.toc.pairing}}</a>
+    <a href="#peek">{{t:guide.toc.peek}}</a>
+    <a href="#bloccato">{{t:guide.toc.locked}}</a>
+    <a href="#ritorno">{{t:guide.toc.return}}</a>
+    <a href="#forzatura">{{t:guide.toc.force}}</a>
+    <a href="#routine">{{t:guide.toc.routines}}</a>
+    <a href="#problemi">{{t:guide.toc.problems}}</a>
+  </nav>
+
+  <article>
+{{GUIDE}}
+    <div class="foot">
+      <span class="mute" style="font-size:14px">{{t:area.private}}</span>
+      <a href="/area/">← {{t:guide.back}}</a>
+    </div>
+  </article>
+</div>
+
+<script>
+// Evidenzia nell'indice la sezione che si sta leggendo.
+(() => {
+  const links = [...document.querySelectorAll('#toc a')];
+  const byId = new Map(links.map((a) => [a.hash.slice(1), a]));
+  if (!('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) if (e.isIntersecting) { links.forEach((a) => a.classList.remove('on')); byId.get(e.target.id)?.classList.add('on'); }
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  byId.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+})();
+</script>
+</body>
+</html>

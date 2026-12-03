@@ -25,7 +25,7 @@ const APP_HOST = String(process.env.APP_HOST || '').toLowerCase().replace(/^http
 const ADMIN_KEY = process.env.ADMIN_KEY || '';
 const PRODUCT = process.env.PRODUCT_NAME || 'Lemma';
 const SALES = {
-  contact: process.env.SALES_CONTACT_URL || '#prezzo',
+  contact: process.env.SALES_CONTACT_URL || '#contatto',
   price: process.env.SALES_PRICE || '49 €',
   devicePrice: process.env.SALES_DEVICE_PRICE || '19 €',
 };
@@ -403,6 +403,14 @@ function pageVars(req) {
 // Valori grezzi: i18n.render fa l'escape dopo averli inseriti nel testo.
 const salesParams = { product: PRODUCT, price: SALES.price, devicePrice: SALES.devicePrice };
 
+// "Android · Chrome" a partire dallo user agent, per l'area personale.
+function deviceLabel(ua) {
+  ua = String(ua || '');
+  const os = /Android/.test(ua) ? 'Android' : /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Windows/.test(ua) ? 'Windows' : /Mac OS X/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : '';
+  const br = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /EdgA?\//.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '';
+  return [os, br].filter(Boolean).join(' · ') || '—';
+}
+
 function sendLogin(req, res, url, ck, next) {
   const vars = { ...pageVars(req), NEXT: JSON.stringify(next) };
   send(res, 200, i18n.render(tpl('login.html'), i18n.pick(url, ck, req), vars, salesParams), undefined, { 'x-lm-login': '1' });
@@ -426,6 +434,10 @@ async function handleApp(req, res, url, p, ck) {
     return true;
   }
 
+  if (p === '/assets/site.css') {
+    send(res, 200, tpl('assets/site.css'), 'text/css; charset=utf-8', { 'cache-control': 'public, max-age=3600' });
+    return true;
+  }
   // Font della pagina di vendita (ospitati qui: nessuna richiesta a servizi esterni).
   if (/^\/assets\/fonts\/[\w-]+\.woff2$/.test(p)) {
     const f = path.join(PUB, p);
@@ -441,26 +453,46 @@ async function handleApp(req, res, url, p, ck) {
     else sendLogin(req, res, url, ck, '/app/');
     return true;
   }
-  // Area riservata: la guida con il metodo, solo per chi ha fatto l'accesso.
-  if (p === '/area') { send(res, 301, '', undefined, { location: '/area/' }); return true; }
-  if (p === '/area/') {
+  // Area personale e guida al metodo: solo per chi ha fatto l'accesso.
+  if (p === '/area' || p === '/area/guida') { send(res, 301, '', undefined, { location: p + '/' }); return true; }
+  if (p === '/area/' || p === '/area/guida/') {
     const acct = accounts.authenticate(ck.lms);
-    if (!acct) { sendLogin(req, res, url, ck, '/area/'); return true; }
+    if (!acct) { sendLogin(req, res, url, ck, p); return true; }
     const lang = i18n.pick(url, ck, req);
-    const base = baseUrl(req);
-    const cover = COVER_URL || (APP_HOST ? '' : base);
-    const guideVars = {
-      APP_URL: esc(base + '/app/'),
-      COVER_URL: esc(cover || '[indirizzo del sito di copertura: imposta COVER_URL]'),
-      COVER_HOST: esc(cover.replace(/^https?:\/\//, '') || '[COVER_URL]'),
-      COVER_QUERY: esc(COVER_QUERY),
-      CONTACT_URL: esc(SALES.contact),
-    };
-    const gf = path.join(__dirname, 'guide', lang + '.html');
-    const guide = fs.readFileSync(fs.existsSync(gf) ? gf : path.join(__dirname, 'guide', i18n.DEFAULT + '.html'), 'utf8')
-      .replace(/\{\{(\w+)\}\}/g, (_, k) => (k in guideVars ? guideVars[k] : ''));
     const name = acct.name || acct.user;
-    send(res, 200, i18n.render(tpl('area.html'), lang, { ...pageVars(req), GUIDE: guide }, { ...salesParams, name }));
+    const params = { ...salesParams, name };
+    if (p === '/area/guida/') {
+      const base = baseUrl(req);
+      const cover = COVER_URL || (APP_HOST ? '' : base);
+      const guideVars = {
+        APP_URL: esc(base + '/app/'),
+        COVER_URL: esc(cover || '#'),
+        COVER_HOST: esc(cover.replace(/^https?:\/\//, '') || '[imposta COVER_URL]'),
+        COVER_QUERY: esc(COVER_QUERY),
+        CONTACT_URL: esc(SALES.contact),
+      };
+      const gf = path.join(__dirname, 'guide', lang + '.html');
+      const guide = fs.readFileSync(fs.existsSync(gf) ? gf : path.join(__dirname, 'guide', i18n.DEFAULT + '.html'), 'utf8')
+        .replace(/\{\{(\w+)\}\}/g, (_, k) => (k in guideVars ? guideVars[k] : ''));
+      send(res, 200, i18n.render(tpl('guide.html'), lang, { ...pageVars(req), GUIDE: guide }, params));
+      return true;
+    }
+    const current = String(ck.lms).split('.')[1];
+    const t = (k, x) => esc(i18n.t(lang, k, { ...params, ...x }));
+    const date = (ms) => new Date(ms).toLocaleDateString(lang, { day: 'numeric', month: 'long', year: 'numeric' });
+    const devices = acct.devices.map((d) => `<div class="dev">
+          <span class="ico" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3" stroke-linecap="round"/></svg></span>
+          <div><b>${esc(deviceLabel(d.ua))}</b><span>${t('area.device.added', { date: date(d.added) })}${d.id === current ? ' · ' + t('area.device.this') : ''}</span></div>
+          <span class="on">${t('area.device.active')}</span>
+        </div>`).join('\n        ') || `<p class="mute">${t('area.device.none')}</p>`;
+    const vars = {
+      ...pageVars(req),
+      NAME: esc(name),
+      AVATAR: esc((Array.from(name.trim())[0] || '?').toUpperCase()),
+      BADGE: acct.maxDevices === 1 ? t('area.badge.one') : t('area.badge.many', { max: acct.maxDevices }),
+      DEVICES: devices,
+    };
+    send(res, 200, i18n.render(tpl('area.html'), lang, vars, { ...params, used: acct.devices.length, max: acct.maxDevices }));
     return true;
   }
   if (p === '/api/auth/logout' && req.method === 'POST') {

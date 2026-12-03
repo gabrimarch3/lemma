@@ -22,13 +22,17 @@ function pick(url, cookies, req) {
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Sostituisce nel template {{t:chiave}} (testo tradotto, sicuro per l'HTML) e {{NOME}} (variabili già sicure).
+// Testo tradotto (non ancora escapato) con i parametri {nome} sostituiti.
+function t(lang, key, params = {}) {
+  const dict = locales[lang] || locales[DEFAULT];
+  return String(dict[key] ?? locales[DEFAULT][key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+}
 function render(html, lang, vars = {}, params = {}) {
   const dict = locales[lang] || locales[DEFAULT];
   const fill = (s) => String(s).replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
-  const t = (k) => fill(dict[k] ?? locales[DEFAULT][k] ?? k);
   const all = { LANG: lang, LANG_SWITCH: langSwitch(lang), I18N: JSON.stringify(clientStrings(dict, fill)).replace(/</g, '\\u003c'), ...vars };
   return html
-    .replace(/\{\{t:([\w.-]+)\}\}/g, (_, k) => esc(t(k)))
+    .replace(/\{\{t:([\w.-]+)\}\}/g, (_, k) => esc(t(lang, k, params)))
     .replace(/\{\{(\w+)\}\}/g, (_, k) => (k in all ? all[k] : ''));
 }
 // Testi usati dagli script delle pagine (messaggi di errore ecc.): chiavi che iniziano con "js.".
@@ -42,4 +46,4 @@ function langSwitch(lang) {
   return `<nav class="langs">${available.map((l) => (l === lang ? `<b>${l.toUpperCase()}</b>` : `<a href="?lang=${l}">${l.toUpperCase()}</a>`)).join(' ')}</nav>`;
 }
 
-module.exports = { pick, render, available, DEFAULT };
+module.exports = { pick, render, t, esc, available, DEFAULT };
