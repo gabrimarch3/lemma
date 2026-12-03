@@ -4,7 +4,7 @@
 importScripts('force.js');
 
 const CACHE = 'calc-v3';
-const DATA = 'lm-data'; // parole force salvate dalla calcolatrice: non va mai cancellata
+const DATA = 'lm-data'; // parole force ed effetto attivo salvati dalla calcolatrice: non va mai cancellata
 const SHELL = ['./', 'force.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
@@ -36,6 +36,13 @@ async function forceWords() {
   } catch { return []; }
 }
 
+async function savedMode() {
+  try {
+    const r = await (await caches.open(DATA)).match('mode');
+    return r ? (await r.text()).trim() : '0';
+  } catch { return '0'; }
+}
+
 async function onPush(e) {
   let d = null;
   try { d = e.data && e.data.json(); } catch {}
@@ -44,6 +51,8 @@ async function onPush(e) {
   const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   if (wins.some((c) => c.visibilityState === 'visible')) return;
 
+  // Notifica solo con l'effetto di forzatura attivo (tasto % a display vuoto, due puntini).
+  if ((await savedMode()) !== '2') return;
   const words = await forceWords();
   const outs = words.length ? self.lemmaForce.computeOuts(d.lines, words) : [];
   let title, body;

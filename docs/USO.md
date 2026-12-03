@@ -34,6 +34,14 @@ Per provarlo dai telefoni, apri `http://IP-DEL-COMPUTER:3000/`: telefoni e Mac d
 
 ## Routine di prova
 
+**Scelta dell'effetto (tasto %).** All'apertura la calcolatrice ricorda l'ultimo effetto scelto. Con il display vuoto (premi **C**), ogni pressione di **%** passa all'effetto successivo. Con un numero sul display, % calcola la percentuale come in una calcolatrice normale.
+
+- **Nessun puntino: calcolatrice normale.** Orologio, righello e pressione lunga su C non fanno nulla, in alto non compare niente, niente vibrazioni né notifiche. Il collegamento (punto 2) funziona comunque.
+- **Puntino in basso nel tasto %: lettura della mente.** Peek live (punti 5–7): ricerca, voce, parola toccata.
+- **Puntino in basso e in alto: forzatura.** Force F5 (punto 8): in alto compare solo l'istruzione per la parola force, e la cronologia mostra le parole force e le uscite. Le notifiche a schermo bloccato arrivano solo con questo effetto.
+
+Si può cambiare effetto anche durante la routine: quello che lo spettatore ha già fatto resta in cronologia.
+
 1. Lo spettatore apre il sito di copertura: una pagina identica a Wikipedia intitolata "Statistiche di Wikipedia". Legge ad alta voce il numero delle pagine totali (8 cifre, inizia con 6).
 2. Tu digiti il numero nella calcolatrice e premi **×**. Se il numero è valido il telefono è collegato, senza nessun segnale visibile.
 3. Lo spettatore legge "Parole in media per voce" (612). Tu digiti `612` e premi **=**: il risultato giustifica l'uso del telefono.
