@@ -122,6 +122,7 @@
   "area.badge.many": "Licenza attiva · {max} dispositivi",
   "area.hello": "Ciao {name}.",
   "area.lead": "La calcolatrice è pronta su questo telefono. Se è la prima volta, parti dai quattro passi qui sotto.",
+  "area.leadNew": "Da qui trovi la guida e lo stato della licenza. La calcolatrice si attiva sul telefono da cui la apri: fallo da quello che userai negli spettacoli.",
   "area.openApp": "Apri la calcolatrice",
   "area.readGuide": "Leggi la guida",
   "area.open": "Apri",
@@ -176,6 +177,7 @@
   "login.newLead": "Primo accesso: scegli una password tua (almeno 8 caratteri).",
   "login.submit": "Entra",
   "login.device": "L'account si collega a questo dispositivo.",
+  "login.areaNote": "L'accesso all'area personale non attiva nessun dispositivo.",
   "js.bad": "Nome utente o password errati.",
   "js.rate": "Troppi tentativi. Riprova tra 15 minuti.",
   "js.disabled": "Questo account è disattivato. Contattaci.",
@@ -183,5 +185,13 @@
   "js.weak": "La nuova password deve avere almeno 8 caratteri ed essere diversa da quella ricevuta.",
   "js.mismatch": "Le due password non coincidono.",
   "js.network": "Connessione assente. Riprova.",
-  "js.needNew": "Primo accesso: scegli una password tua."
+  "js.needNew": "Primo accesso: scegli una password tua.",
+  "act.free.title": "Attivare questo dispositivo?",
+  "act.free.text": "La calcolatrice resta collegata al dispositivo da cui la apri (attivati: {used} di {max}). Aprila dal telefono che userai negli spettacoli: ti chiederà di nuovo nome utente e password.",
+  "act.free.ok": "Attiva e apri",
+  "act.cancel": "Annulla",
+  "act.full.title": "Nessun dispositivo disponibile",
+  "act.full.text": "La tua licenza è già attiva su tutti i dispositivi che comprende ({max}). Per usare questo, scrivici: sblocchiamo quello vecchio o aggiungiamo un dispositivo.",
+  "act.full.ok": "Scrivici",
+  "act.close": "Chiudi"
 }

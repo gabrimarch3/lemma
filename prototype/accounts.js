@@ -75,8 +75,10 @@ setInterval(() => { for (const [k, a] of attempts) if (Date.now() > a.until) att
 
 // ---------- Login ----------
 // deviceCookie: valore del cookie lmd del browser (può mancare).
-// Ritorna { ok, account, device, newDeviceCookie? } oppure { error: 'rate'|'bad'|'disabled'|'needNew'|'weak'|'devices' }.
-function login({ user, pass, newPass, deviceCookie, ua, ip }) {
+// bind: true per la calcolatrice (collega questo browser all'account e occupa un dispositivo),
+// false per l'area personale (controlla solo le credenziali).
+// Ritorna { ok, account, device?, newDeviceCookie? } oppure { error: 'rate'|'bad'|'disabled'|'needNew'|'weak'|'devices' }.
+function login({ user, pass, newPass, deviceCookie, ua, ip, bind = true }) {
   if (limited('ip:' + ip) || limited('u:' + normUser(user))) return { error: 'rate' };
   const a = byUser(user);
   if (!a || !checkPw(pass, a.pw)) { fail('ip:' + ip); fail('u:' + normUser(user)); return { error: 'bad' }; }
@@ -84,6 +86,12 @@ function login({ user, pass, newPass, deviceCookie, ua, ip }) {
   if (a.mustChange) {
     if (!newPass) return { error: 'needNew' };
     if (String(newPass).length < 8 || newPass === pass) return { error: 'weak' };
+  }
+  if (!bind) {
+    if (a.mustChange) { a.pw = hashPw(newPass); a.mustChange = false; }
+    attempts.delete('u:' + a.user);
+    save();
+    return { ok: true, account: a };
   }
   // Dispositivo già registrato?
   const dev = parseDevice(deviceCookie);
@@ -125,6 +133,25 @@ function authenticate(v) {
   if (!d) return null;
   if (Date.now() - d.lastSeen > 60_000) { d.lastSeen = Date.now(); saveSoon(); }
   return a;
+}
+
+// Cookie dell'area personale: account.scadenza.firma. Non occupa un dispositivo.
+// La firma dipende dalla password: se la password cambia (anche da admin) l'accesso decade.
+const AREA_TTL = 30 * 24 * 3600 * 1000;
+function areaToken(a) {
+  const b = `${a.id}.${Date.now() + AREA_TTL}`;
+  return `${b}.${hmac('r:' + b + '.' + a.pw)}`;
+}
+function authArea(v) {
+  const [account, exp, sig] = String(v || '').split('.');
+  const a = sig && byId(account);
+  if (!a || a.disabled || Date.now() > Number(exp) || !same(sig, hmac(`r:${account}.${exp}.${a.pw}`))) return null;
+  return a;
+}
+// Dispositivo attivo di questo browser per l'account (dal cookie della calcolatrice), oppure null.
+function activeDevice(a, lms) {
+  const b = authenticate(lms);
+  return b && b.id === a.id ? String(lms).split('.')[1] : null;
 }
 
 // ---------- Amministrazione ----------
@@ -187,4 +214,4 @@ function adminOk(v) {
   return !!sig && same(sig, hmac('a:' + exp)) && Date.now() < Number(exp);
 }
 
-module.exports = { login, authenticate, loginToken, admin, adminToken, adminOk, limited, fail, same, DATA_DIR };
+module.exports = { login, authenticate, loginToken, areaToken, authArea, activeDevice, admin, adminToken, adminOk, limited, fail, same, DATA_DIR };
