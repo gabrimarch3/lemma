@@ -75,7 +75,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     },
     openai: {
       key: (env.OPENAI_API_KEY ?? '').trim(),
-      model: (env.OPENAI_MODEL || 'gpt-5.5').trim(),
+      model: (env.OPENAI_MODEL || 'gpt-5.4-mini').trim(),
       reasoning: (env.OPENAI_REASONING ?? 'low').trim(),
       baseUrl: trimSlash((env.OPENAI_BASE_URL || 'https://api.openai.com/v1').trim()),
     },
