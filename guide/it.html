@@ -51,7 +51,7 @@
     <div class="tile">
       <span class="lbl">Tu digiti e premi ×</span>
       <div class="calc" aria-hidden="true"><span class="big">61.234.567<span class="op">×</span></span></div>
-      <span class="linked"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#2b8a3e" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg>Collegato, senza segnali</span>
+      <span class="linked"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="#2b8a3e" stroke-width="2"><path d="M3 8.5l3 3 7-7"/></svg>Collegato: solo una vibrazione brevissima</span>
     </div>
     <div class="tile">
       <span class="lbl">Poi 612 e =</span>
@@ -71,7 +71,7 @@
   <div class="sh">
     <span class="num">04</span>
     <h2>Scegli l'effetto: il tasto %</h2>
-    <p>Con il display vuoto, ogni pressione di <b>%</b> passa all'effetto successivo. Lo riconosci da puntini minuscoli dentro il cerchio del tasto, invisibili a chi non sa dove guardare.</p>
+    <p>Con il display vuoto, con un risultato sul display (dopo <b>=</b>) o subito dopo un operatore, ogni pressione di <b>%</b> passa all'effetto successivo, senza cambiare il display. Non serve premere C dopo il collegamento. Lo riconosci da puntini minuscoli dentro il cerchio del tasto, invisibili a chi non sa dove guardare.</p>
   </div>
   <div class="effects">
     <figure style="margin:0;display:flex;flex-direction:column;gap:12px;width:232px">
@@ -84,7 +84,7 @@
       <div class="tile"><span class="kz m2" aria-hidden="true">%<i class="mb"></i><i class="mt"></i></span><div><b>Puntino in basso e in alto: forzatura</b><span>In grigio compare solo l'istruzione per la tua parola force. Le notifiche a schermo bloccato arrivano solo qui.</span></div></div>
     </div>
   </div>
-  <p class="note"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#3b5bdb" stroke-width="1.8"><circle cx="8" cy="8" r="6.5"/><path d="M8 7v4.5M8 4.6v.1" stroke-linecap="round"/></svg><span>Con un numero sul display, % calcola la percentuale come in qualsiasi calcolatrice: se lo spettatore la usa non nota nulla. Dopo il terzo % si torna a nessun puntino. L'effetto resta salvato anche se chiudi l'app, e puoi cambiarlo a metà routine senza perdere la cronologia.</span></p>
+  <p class="note"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#3b5bdb" stroke-width="1.8"><circle cx="8" cy="8" r="6.5"/><path d="M8 7v4.5M8 4.6v.1" stroke-linecap="round"/></svg><span>Mentre scrivi un numero, % calcola la percentuale come in qualsiasi calcolatrice: se lo spettatore la usa non nota nulla. Dopo il terzo % si torna a nessun puntino. L'effetto resta salvato anche se chiudi l'app, e puoi cambiarlo a metà routine senza perdere la cronologia.</span></p>
 </section>
 
 <section id="peek">
@@ -149,6 +149,7 @@
       <span style="font-size:14px">Articolo reale: stessa voce e stessa sezione. Home reale: la pagina principale.</span>
     </div>
   </div>
+  <p class="mute" style="font-size:15px"><b style="color:var(--ink)">Fine del gioco:</b> tieni premuto il tasto indietro (⌫, non C) per poco meno di un secondo. Lo spettatore passa alla stessa voce sulla Wikipedia vera, il telefono si scollega e torna calcolatrice normale, senza puntini. Il display non cambia.</p>
   <p class="mute" style="font-size:15px"><b style="color:var(--ink)">Nuovo spettatore:</b> nella cronologia tocca Cancella cronologia. La calcolatrice si scollega ed è pronta per un nuovo collegamento.</p>
 </section>
 
@@ -189,6 +190,12 @@
     </div>
     <span style="font-size:14.5px">La parola è nel testo vero: dopo il ritorno su Wikipedia lo spettatore la ritrova esattamente lì.</span>
   </div>
+  <div class="tile" style="gap:12px">
+    <b>Variante MOABT: un'istruzione sola, ovunque si fermi</b>
+    <span style="font-size:14.5px">Nella cronologia attiva <b>Riscrivi l'inizio dei paragrafi (MOABT)</b>. Mentre lo spettatore legge, la sua pagina cambia la prima frase dei paragrafi che non ha ancora visto, in modo che la prima parola lunga sia una delle tue parole force. Il resto dell'articolo è quello vero: cambia solo l'inizio della prima frase, e di solito basta un avverbio come «Successivamente» o «Tradizionalmente».</span>
+    <div class="say"><span>«Scorri dove vuoi e fermati. Guarda il primo paragrafo che inizia sullo schermo e pensa alla prima parola lunga.»</span></div>
+    <span style="font-size:14.5px">In grigio compare la parola. Con un <b>?</b> il paragrafo non è stato preparato (era già passato sullo schermo, o la frase non si poteva cambiare bene): la parola è quella vera, ma la regola potrebbe essere letta in un altro modo. Senza parole force usa avverbi d'apertura predefiniti; le tue devono avere almeno 8 lettere. Le parole vanno al server e a OpenAI solo per riscrivere, e restano in memoria per la durata della sessione. Dopo il ritorno su Wikipedia la prima frase è quella originale: fai il ritorno quando la parola è già stata rivelata.</span>
+  </div>
 </section>
 
 <section id="routine">
@@ -224,9 +231,9 @@
 <section id="problemi">
   <div class="sh"><span class="num">10</span><h2>Se qualcosa non va</h2></div>
   <div class="card faq inset">
-    <details><summary>Ho digitato il numero ma non si collega</summary><p>Controlla che abbia 8 cifre e inizi con 6, ridigitalo e premi ×. Il collegamento vale 30 minuti: se lo spettatore ha aperto il sito molto prima, fagli ricaricare la pagina e leggere il numero nuovo.</p></details>
+    <details><summary>Ho digitato il numero ma non si collega</summary><p>Se il telefono non ha fatto la vibrazione brevissima dopo ×, non è collegato. Controlla che abbia 8 cifre e inizi con 6, ridigitalo e premi ×. Il collegamento vale 30 minuti: se lo spettatore ha aperto il sito molto prima, fagli ricaricare la pagina e leggere il numero nuovo.</p></details>
     <details><summary>È collegato ma non arriva nulla</summary><p>Lo spettatore deve entrare da Visita Wikipedia, nello stesso browser. Se apre Wikipedia in un altro modo finisce sulla pagina vera: il trucco non si scopre, ma tu non vedi nulla.</p></details>
-    <details><summary>Orologio, righello o pressione lunga su C non fanno nulla</summary><p>L'effetto è spento (nessun puntino nel %). Premi C per svuotare il display e poi % finché compare il puntino dell'effetto che vuoi.</p></details>
+    <details><summary>Orologio, righello o pressione lunga su C non fanno nulla</summary><p>L'effetto è spento (nessun puntino nel %). Premi % (a display vuoto, sul risultato o dopo un operatore) finché compare il puntino dell'effetto che vuoi.</p></details>
     <details><summary>Le notifiche non arrivano</summary><p>Arrivano solo con l'effetto forzatura attivo (due puntini) e con la calcolatrice in secondo piano o il telefono bloccato. Controlla che Chrome possa mandare notifiche nelle impostazioni del telefono.</p></details>
     <details><summary>La calcolatrice mi chiede di nuovo l'accesso</summary><p>Succede se cancelli i dati di Chrome. Rientra con nome utente e password: se il telefono risulta nuovo, <a href="{{CONTACT_URL}}">scrivici</a> e lo sblocchiamo.</p></details>
   </div>

@@ -56,3 +56,25 @@ test('configurazione: variabili obbligatorie e normalizzazione', () => {
   assert.equal(c.publicUrl, 'https://w.example.com');
   assert.throws(() => loadConfig({ DATABASE_URL: 'x', LEMMA_CONTACT: 'y', VAPID_PUBLIC_KEY: 'k' }), ConfigError);
 });
+
+test('MOABT: regola della prima parola lunga e controllo delle riscritture', async () => {
+  const { checkRewrite, DEFAULT_WORDS, forcedWord, usableWords } = await import('../src/modules/cover/moabt.ts');
+  const W = DEFAULT_WORDS;
+  // La parola force è la prima "lunga": prima solo parole fino a 6 lettere, entro le prime 4.
+  assert.equal(forcedWord('Successivamente la città fu ricostruita.', W), 'Successivamente');
+  assert.equal(forcedWord("Nel 1990 la città, successivamente, crebbe.", W), 'Successivamente');
+  assert.equal(forcedWord("Dell'anno inizialmente previsto restò poco.", W), 'Inizialmente');
+  assert.equal(forcedWord('La costruzione iniziò successivamente.', W), null, 'prima c\'è già una parola lunga');
+  assert.equal(forcedWord('Il ponte restò inizialmente chiuso.', W), 'Inizialmente');
+  assert.equal(forcedWord('Questo palazzo fu inizialmente una villa.', W), null, 'parola di 7 lettere prima: ambigua');
+  assert.equal(forcedWord('A me e te poi Inizialmente', W), null, 'oltre la 4ª parola');
+  // Segnaposto: testo dei link uguale, niente segnaposto inventati o ripetuti, cambio minimo.
+  const orig = 'Nel ⟦1⟧1990⟦/1⟧ la ⟦3⟧città⟦/3⟧ crebbe molto⟪5⟫ e divenne capoluogo.';
+  assert.equal(checkRewrite(orig, 'Successivamente, nel ⟦1⟧1990⟦/1⟧, la ⟦3⟧città⟦/3⟧ crebbe molto⟪5⟫ e divenne capoluogo.', W), 'Successivamente');
+  assert.equal(checkRewrite(orig, 'Successivamente, nel ⟦1⟧1991⟦/1⟧, la città crebbe molto e divenne capoluogo.', W), null, 'testo del link cambiato');
+  assert.equal(checkRewrite(orig, 'Successivamente ⟦9⟧x⟦/9⟧ nel 1990 la città crebbe molto e divenne capoluogo.', W), null, 'segnaposto inventato');
+  assert.equal(checkRewrite(orig, 'Successivamente la città crebbe molto e divenne capoluogo successivamente.', W), null, 'parola force ripetuta');
+  assert.equal(checkRewrite(orig, 'Successivamente crebbe.', W), null, 'troppo corta');
+  assert.equal(checkRewrite(orig, 'Successivamente <b>nel</b> 1990 la città crebbe molto e divenne capoluogo.', W), null, 'HTML');
+  assert.deepEqual(usableWords(['casa', ' Imperatore ', 'imperatore', 'due parole', 'Raccomandabile']), ['Imperatore', 'Raccomandabile']);
+});

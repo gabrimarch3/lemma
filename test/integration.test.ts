@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { createPool } from '../src/db/pool.ts';
 import { migrate } from '../src/db/migrate.ts';
@@ -11,16 +13,36 @@ interface Created { account: { id: string }; password: string }
 describe('server con PostgreSQL', { skip }, () => {
   let s: TestServer;
   let admin: Browser;
+  // Finto OpenAI: risponde con una riscrittura buona, una che viola la regola e un null.
+  const aiCalls: { model: string; messages: { content: string }[] }[] = [];
+  const ai = http.createServer((req, res) => {
+    let b = '';
+    req.on('data', (c) => (b += c));
+    req.on('end', () => {
+      const body = JSON.parse(b);
+      aiCalls.push(body);
+      const items = [
+        { id: 0, text: 'Successivamente, nel ⟦1⟧1990⟦/1⟧, la città crebbe molto⟪3⟫ e divenne capoluogo.' },
+        { id: 1, text: 'La costruzione iniziò successivamente con fatica e lavoro.' },
+        { id: 2, text: null },
+      ];
+      res.setHeader('content-type', 'application/json');
+      res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ items }) } }] }));
+    });
+  });
+
+  const aiEnv = () => ({ OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: `http://127.0.0.1:${(ai.address() as AddressInfo).port}` });
 
   before(async () => {
     const db = createPool(TEST_DB);
     await resetDatabase(db);
     await db.end();
-    s = await startServer();
+    await new Promise<void>((r) => ai.listen(0, '127.0.0.1', r));
+    s = await startServer(aiEnv());
     admin = new Browser(s.url);
     assert.deepEqual(await admin.json('/api/admin/login', { key: ADMIN_KEY }), { ok: true });
   });
-  after(() => s?.close());
+  after(async () => { await s?.close(); ai.close(); });
 
   const createUser = async (user: string, maxDevices = 1) => {
     const c = await admin.json<Created>('/api/admin/create', { user, name: 'Mago' });
@@ -101,7 +123,7 @@ describe('server con PostgreSQL', { skip }, () => {
   test('gli account sopravvivono al riavvio del server', async () => {
     await createUser('persist@x.it');
     await s.close();
-    s = await startServer();
+    s = await startServer(aiEnv());
     admin = new Browser(s.url);
     await admin.json('/api/admin/login', { key: ADMIN_KEY });
     const list = await admin.json<{ accounts: { user: string }[] }>('/api/admin/list', {});
@@ -131,5 +153,48 @@ describe('server con PostgreSQL', { skip }, () => {
     await firstLogin(phone, 'pair@x.it', password);
     assert.deepEqual(await phone.json(`/api/pair?n=${encodeCode(code)}`), { ok: true, code });
     assert.equal((await new Browser(s.url).req(`/api/pair?n=${encodeCode(code)}`)).status, 401);
+  });
+
+  test('force MOABT: solo con sessione collegata e attivo, riscritture controllate e in cache', async () => {
+    const cover = new Browser(s.url, COVER_HOST);
+    await cover.text('/');
+    const code = cover.cookies.get('lm')!;
+    const paras = {
+      title: 'Prova',
+      paras: [
+        { id: 0, text: 'Nel ⟦1⟧1990⟦/1⟧ la città crebbe molto⟪3⟫ e divenne capoluogo.', after: ' Il resto.' },
+        { id: 1, text: 'La costruzione iniziò con fatica e lavoro.', after: '' },
+        { id: 2, text: 'Il museo ospita opere antiche di grande valore.', after: '' },
+        { id: 3, text: 'Inizialmente il museo era piccolo e poco visitato.', after: '' },
+      ],
+    };
+    assert.deepEqual(await cover.json('/api/moabt', paras), { on: false }, 'non collegato');
+    const { encodeCode } = await import('../src/modules/performer/sessions.ts');
+    const { password } = await createUser('moabt@x.it');
+    const phone = new Browser(s.url);
+    await firstLogin(phone, 'moabt@x.it', password);
+    await phone.json(`/api/pair?n=${encodeCode(code)}`);
+    assert.deepEqual(await cover.json('/api/moabt', paras), { on: false }, 'collegato ma MOABT spento');
+
+    const cfg = await phone.json<{ ai: boolean; words: string[]; custom: boolean }>(`/api/moabt-config?code=${code}`, { on: true, words: ['casa', 'Imperatore'] });
+    assert.equal(cfg.ai, true);
+    assert.deepEqual(cfg.words, ['Imperatore']);
+    // Parole predefinite se nessuna è utilizzabile.
+    const cfg2 = await phone.json<{ words: string[]; custom: boolean }>(`/api/moabt-config?code=${code}`, { on: true, words: ['casa'] });
+    assert.equal(cfg2.custom, false);
+    assert.ok(cfg2.words.includes('Successivamente'));
+
+    const r = await cover.json<{ on: boolean; items: { id: number; text: string; word: string }[] }>('/api/moabt', paras);
+    assert.equal(r.on, true);
+    assert.deepEqual(r.items.map((x) => [x.id, x.word]).sort(), [[0, 'Successivamente'], [3, 'Inizialmente']]);
+    assert.equal(r.items.find((x) => x.id === 3)!.text, paras.paras[3]!.text, 'già valido: non si tocca');
+    assert.equal(aiCalls.length, 1);
+    assert.equal(aiCalls[0]!.messages[1]!.content.includes('Inizialmente il museo'), false, 'il paragrafo già valido non va al modello');
+    // Seconda richiesta identica: tutto dalla cache, nessuna chiamata.
+    await cover.json('/api/moabt', paras);
+    assert.equal(aiCalls.length, 1);
+    // Il mago lo spegne: la pagina non riscrive più.
+    await phone.json(`/api/moabt-config?code=${code}`, { on: false, words: [] });
+    assert.deepEqual(await cover.json('/api/moabt', paras), { on: false });
   });
 });

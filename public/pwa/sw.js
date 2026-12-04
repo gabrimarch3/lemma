@@ -3,7 +3,7 @@
 // Le chiamate /api/ non passano mai dalla cache.
 importScripts('force.js');
 
-const CACHE = 'calc-v3';
+const CACHE = 'calc-v4';
 const DATA = 'lm-data'; // parole force ed effetto attivo salvati dalla calcolatrice: non va mai cancellata
 const SHELL = ['./', 'force.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable.png', 'apple-touch-icon.png'];
 
@@ -43,6 +43,16 @@ async function savedMode() {
   } catch { return '0'; }
 }
 
+async function moabtState() {
+  try {
+    const c = await caches.open(DATA);
+    const on = await c.match('moabt');
+    if (!on || (await on.text()) !== '1') return null;
+    const w = await c.match('moabtWords');
+    return w ? JSON.parse(await w.text()) : self.lemmaForce.DEFAULT_MOABT;
+  } catch { return null; }
+}
+
 async function onPush(e) {
   let d = null;
   try { d = e.data && e.data.json(); } catch {}
@@ -54,9 +64,14 @@ async function onPush(e) {
   // Notifica solo con l'effetto di forzatura attivo (tasto % a display vuoto, due puntini).
   if ((await savedMode()) !== '2') return;
   const words = await forceWords();
-  const outs = words.length ? self.lemmaForce.computeOuts(d.lines, words) : [];
+  const mo = await moabtState();
+  const pick = mo && self.lemmaForce.moabtPick(d.lines, mo);
+  const outs = mo ? (pick && !pick.ambiguous ? [pick] : []) : words.length ? self.lemmaForce.computeOuts(d.lines, words) : [];
   let title, body;
-  if (!words.length) { title = '✕'; body = 'Nessuna parola force impostata'; }
+  if (mo) {
+    title = outs.length ? pick.word + (pick.sure ? '' : ' ?') : '✕';
+    body = outs.length ? (pick.sure ? 'Prima parola lunga del primo paragrafo' : 'Paragrafo non preparato: parola vera') : 'Fai scorrere ancora';
+  } else if (!words.length) { title = '✕'; body = 'Nessuna parola force impostata'; }
   else if (!outs.length) { title = '✕'; body = 'Fai scorrere ancora'; }
   else {
     title = outs[0].word;

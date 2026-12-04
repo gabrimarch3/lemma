@@ -8,6 +8,7 @@ import { Router } from './http/router.ts';
 import { PushSender, type VapidKeys } from './lib/webpush.ts';
 import { accountRoutes } from './modules/accounts/routes.ts';
 import { AccountService } from './modules/accounts/service.ts';
+import { Moabt } from './modules/cover/moabt.ts';
 import { coverRoutes } from './modules/cover/routes.ts';
 import { Wikipedia } from './modules/cover/wikipedia.ts';
 import { PushService } from './modules/performer/push.ts';
@@ -40,16 +41,17 @@ export function createApp(config: Config, db: Db, secrets: AppSecrets): App {
   const wiki = new Wikipedia(config.wikiLang, config.contact);
   const subject = /^https?:/.test(config.contact) ? config.contact : 'mailto:' + config.contact;
   const push = new PushService(new PushSender(secrets.vapid, subject), sessions);
+  const moabt = new Moabt(config.openai);
 
   // Dominio di vendita: pagina di vendita, area, account/admin, calcolatrice.
   const appRouter = new Router();
   salesRoutes(appRouter, { accounts, site });
   accountRoutes(appRouter, { accounts, site });
-  performerRoutes(appRouter, { accounts, sessions, push, site });
+  performerRoutes(appRouter, { accounts, sessions, push, site, moabt });
 
   // Dominio dello spettatore: sito di copertura e copia di Wikipedia.
   const coverRouter = new Router();
-  coverRoutes(coverRouter, { sessions, wiki, push, site });
+  coverRoutes(coverRouter, { sessions, wiki, push, site, moabt });
 
   const handle = async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const ctx = createCtx(req, res);

@@ -19,6 +19,8 @@ export interface Config {
   product: string;
   sales: { contact: string; price: string; devicePrice: string };
   cover: { url: string; query: string; style: 'stats' | 'wiki' };
+  /** Force MOABT: riscrittura dei paragrafi con OpenAI. Senza chiave la funzione è spenta. */
+  openai: { key: string; model: string; reasoning: string; baseUrl: string };
 }
 
 export class ConfigError extends Error {}
@@ -70,6 +72,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       url: trimSlash((env.COVER_URL ?? '').trim()),
       query: (env.COVER_QUERY || 'quanti articoli ci sono su Wikipedia').trim(),
       style: (env.COVER_STYLE ?? '').trim().toLowerCase() === 'wiki' ? 'wiki' : 'stats',
+    },
+    openai: {
+      key: (env.OPENAI_API_KEY ?? '').trim(),
+      model: (env.OPENAI_MODEL || 'gpt-5.4-mini').trim(),
+      reasoning: (env.OPENAI_REASONING ?? 'low').trim(),
+      baseUrl: trimSlash((env.OPENAI_BASE_URL || 'https://api.openai.com/v1').trim()),
     },
   };
 }

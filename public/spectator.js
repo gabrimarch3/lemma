@@ -226,7 +226,8 @@
       }
       mine.forEach((ln, i) => {
         if (ln.y < top || ln.y + ln.h > bottom) return; // riga tagliata
-        lines.push({ w: ln.w, ps: i === 0 && startsInView, pe: i === mine.length - 1 && endsInView });
+        const ps = i === 0 && startsInView;
+        lines.push({ w: ln.w, ps, pe: i === mine.length - 1 && endsInView, ...(ps && el.dataset.lmf ? { m: 1 } : {}) });
       });
     }
     return lines.slice(0, 40);
@@ -250,6 +251,99 @@
     content.addEventListener('click', sendSnapshot);
     setTimeout(sendSnapshot, 600);
   }
+  // ---------- Force MOABT ----------
+  // Se il mago l'ha acceso, la prima frase di ogni paragrafo non ancora visto viene sostituita con una versione
+  // in cui la "prima parola lunga" è una parola force. Un paragrafo che è passato sullo schermo, anche per un attimo,
+  // non cambia più: lo spettatore non vede mai il testo cambiare. Link e note restano gli elementi originali.
+  if (location.pathname.startsWith('/wiki/') && content && KEY !== C.main) {
+    const paras = [...content.querySelectorAll('p')].filter((el) =>
+      !el.closest('table, figure, .reflist, .references, .mw-references-wrap, .infobox, .sinottico, .navbox') &&
+      el.textContent.trim().length >= 80 && /^\s*[\p{L}«"(]/u.test(el.textContent)).slice(0, 40);
+    const seen = new WeakSet();
+    const onScreen = (el) => { const r = el.getBoundingClientRect(); return r.height > 0 && r.bottom > -40 && r.top < innerHeight + 40; };
+    const markSeen = () => paras.forEach((el) => { if (!seen.has(el) && onScreen(el)) seen.add(el); });
+    markSeen();
+    addEventListener('scroll', markSeen, { passive: true });
+    if ('IntersectionObserver' in window) {
+      const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) seen.add(e.target); }), { rootMargin: '40px 0px' });
+      paras.forEach((el) => io.observe(el));
+    }
+
+    // Prima frase del paragrafo come testo con segnaposto: ⟦n⟧testo⟦/n⟧ per link e formattazione, ⟪n⟫ per note.
+    const serialize = (el) => {
+      const units = [];
+      let str = '';
+      for (const n of el.childNodes) {
+        const u = { n, a: str.length };
+        if (n.nodeType === 3) { u.kind = 't'; str += n.data; }
+        else if (n.nodeType === 1 && !n.matches('sup, .mw-ref, .reference, style, link, .noprint') && n.textContent.trim()) {
+          u.kind = 'w'; u.id = units.length; str += `⟦${u.id}⟧${n.textContent}⟦/${u.id}⟧`;
+        } else if (n.nodeType === 1) { u.kind = 'a'; u.id = units.length; str += `⟪${u.id}⟫`; }
+        else continue;
+        u.b = str.length;
+        units.push(u);
+      }
+      // Fine della prima frase, fuori dai segnaposto; oltre 400 caratteri si taglia a una parola.
+      const inToken = (i) => units.some((u) => u.kind !== 't' && i > u.a && i < u.b);
+      let cut = -1;
+      const re = /[.!?](?=\s+[\p{Lu}«"(⟦])/gu;
+      for (let m; (m = re.exec(str));) if (m.index >= 30 && !inToken(m.index + 1)) { cut = m.index + 1; break; }
+      if (cut < 0 || cut > 400) {
+        cut = Math.min(str.length, 300);
+        while (cut < str.length && (inToken(cut) || !/\s/.test(str[cut]))) cut++;
+      }
+      return { units, str, cut, text: str.slice(0, cut), after: str.slice(cut, cut + 250).replace(/⟦\/?\d+⟧|⟪\d+⟫/g, '') };
+    };
+
+    // Sostituisce la prima frase: gli elementi originali (link, note) vengono riusati, il resto del paragrafo non si tocca.
+    const apply = (el, ser, text) => {
+      const frag = document.createDocumentFragment();
+      const byId = new Map(ser.units.filter((u) => u.kind !== 't').map((u) => [String(u.id), u.n]));
+      let last = 0;
+      for (const m of text.matchAll(/⟦(\d+)⟧[\s\S]*?⟦\/\1⟧|⟪(\d+)⟫/g)) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        const node = byId.get(m[1] || m[2]);
+        if (node) frag.appendChild(node);
+        last = m.index + m[0].length;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      let anchor = null;
+      for (const u of ser.units) {
+        if (u.b <= ser.cut) { if (u.n.parentNode === el && !frag.contains(u.n)) u.n.remove(); continue; }
+        if (u.a < ser.cut) u.n.data = u.n.data.slice(ser.cut - u.a); // testo a cavallo del taglio
+        anchor = u.n;
+        break;
+      }
+      el.insertBefore(frag, anchor && anchor.parentNode === el ? anchor : null);
+    };
+
+    const batches = [];
+    for (let i = 0; i < paras.length; i += 6) batches.push(paras.slice(i, i + 6));
+    const sers = new Map();
+    batches.forEach((batch, bi) => {
+      const items = batch.map((el, k) => ({ el, id: bi * 6 + k })).filter(({ el }) => !seen.has(el));
+      if (!items.length) return;
+      items.forEach(({ el, id }) => sers.set(id, serialize(el)));
+      fetch('/api/moabt', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: TITLE, paras: items.map(({ id }) => ({ id, text: sers.get(id).text, after: sers.get(id).after })) }),
+      }).then((r) => r.json()).then((d) => {
+        if (!d || !d.on) return;
+        for (const it of d.items || []) {
+          const item = items.find((x) => x.id === it.id);
+          if (!item || seen.has(item.el) || onScreen(item.el)) continue;
+          const ser = sers.get(it.id);
+          if (it.text !== ser.text) {
+            // Il paragrafo non deve essere cambiato nel frattempo (es. riaperto).
+            if (serialize(item.el).text !== ser.text) continue;
+            apply(item.el, ser, it.text);
+          }
+          item.el.dataset.lmf = '1';
+        }
+      }).catch(() => {});
+    });
+  }
+
   if (content) content.addEventListener('click', (e) => {
     if (e.target.closest('a, .mw-heading')) return;
     let node, off;

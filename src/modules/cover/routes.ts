@@ -7,6 +7,7 @@ import { esc, fill, jsonForScript, PUBLIC_DIR, template } from '../../lib/html.t
 import type { PushService } from '../performer/push.ts';
 import { encodeCode, formatThousands, SESSION_TTL_MS, type SessionStore, type SpectatorEvent } from '../performer/sessions.ts';
 import type { Site } from '../site.ts';
+import { type Moabt, type Para } from './moabt.ts';
 import { mustGoToRealWikipedia, safeDecode, type Page, type Wikipedia } from './wikipedia.ts';
 
 const NOINDEX = { 'x-robots-tag': 'noindex, nofollow' };
@@ -20,9 +21,10 @@ interface Deps {
   wiki: Wikipedia;
   push: PushService;
   site: Site;
+  moabt: Moabt;
 }
 
-export function coverRoutes(router: Router, { sessions, wiki, push, site }: Deps): void {
+export function coverRoutes(router: Router, { sessions, wiki, push, site, moabt }: Deps): void {
   const { cover } = site.config;
 
   // Home: crea (o riusa) la sessione dello spettatore e mostra il numero che contiene il codice.
@@ -114,8 +116,8 @@ export function coverRoutes(router: Router, { sessions, wiki, push, site }: Deps
     // Righe visibili sullo schermo dello spettatore, per la forzatura.
     if (type === 'view.stop' && Array.isArray(body.lines)) {
       ev.lines = (body.lines as unknown[]).slice(0, 40).map((raw) => {
-        const l = (raw ?? {}) as { w?: unknown; ps?: unknown; pe?: unknown };
-        return { w: (Array.isArray(l.w) ? l.w : []).slice(0, 40).map((x) => str(x, 40)), ps: !!l.ps, pe: !!l.pe };
+        const l = (raw ?? {}) as { w?: unknown; ps?: unknown; pe?: unknown; m?: unknown };
+        return { w: (Array.isArray(l.w) ? l.w : []).slice(0, 40).map((x) => str(x, 40)), ps: !!l.ps, pe: !!l.pe, ...(l.m ? { m: true } : {}) };
       });
     }
     if (type === 'article.open' && typeof ev.title === 'string') {
@@ -129,6 +131,22 @@ export function coverRoutes(router: Router, { sessions, wiki, push, site }: Deps
     sessions.emit(s, ev);
     if (type === 'view.stop' && ev.lines) push.notify(s, ev);
     json(ctx, { ok: true });
+  });
+
+  // Force MOABT: la pagina dello spettatore manda le prime frasi dei paragrafi non ancora visti e riceve le riscritture.
+  // Solo con la sessione collegata e il MOABT acceso dal mago; al massimo 400 paragrafi per sessione.
+  router.post('/api/moabt', async (ctx) => {
+    const s = sessions.get(ctx.cookies.lm);
+    const body = await readJson(ctx);
+    if (!s || !s.paired || !s.moabt.on) return json(ctx, { on: false });
+    const paras: Para[] = (Array.isArray(body.paras) ? body.paras : []).slice(0, 8).map((raw) => {
+      const p = (raw ?? {}) as { id?: unknown; text?: unknown; after?: unknown };
+      return { id: Number(p.id) | 0, text: str(p.text, 500), after: str(p.after, 300) };
+    }).filter((p) => p.text.trim());
+    if (s.moabt.used + paras.length > 400) return json(ctx, { on: true, items: [] });
+    s.moabt.used += paras.length;
+    const items = await moabt.rewrite(str(body.title, 200), paras, s.moabt.words);
+    json(ctx, { on: true, items });
   });
 
   // Canale dei comandi verso lo spettatore (ritorno alla Wikipedia vera).

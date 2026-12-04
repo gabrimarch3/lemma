@@ -90,6 +90,9 @@
   #outs .none { color:var(--muted); font-size:14px; padding:6px 0; }
   #notif { display:block; width:100%; margin:12px 0 0; padding:11px; border-radius:22px; border:0; background:var(--key); color:var(--ink); font-size:14px; font-family:inherit; }
   #notif.on { color:var(--green); }
+  .force label.mo { display:flex; align-items:center; gap:10px; margin:12px 0 0; color:var(--ink); font-size:15px; }
+  .force label.mo input { width:22px; height:22px; padding:0; accent-color:var(--green); flex:none; }
+  #moInfo { color:var(--muted); font-size:13px; margin-top:6px; line-height:1.4; }
   /* Finto blocco schermo: tutto nero (su OLED i pixel neri sono spenti) e la parola in grigio in alto. */
   #lock { position:fixed; inset:0; z-index:100; background:#000; display:none; touch-action:none; cursor:none; }
   #lock.on { display:block; }
@@ -150,6 +153,8 @@
       <div class="force">
         <label for="fw">Parole force (separate da virgola)</label>
         <input id="fw" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="es. Roma, imperatore, anno">
+        <label class="mo"><input type="checkbox" id="mo"> Riscrivi l'inizio dei paragrafi (MOABT)</label>
+        <div id="moInfo"></div>
         <div id="outs"><div class="none">Nessuna schermata ricevuta</div></div>
         <button id="notif">Attiva notifiche a schermo bloccato</button>
       </div>
@@ -265,8 +270,10 @@
       if (opens > 0 && /[\d)%]$/.test(expr)) expr += ')';
       else expr += (/[\d)%]$/.test(expr) ? '*' : '') + '(';
     } else if (k === '%') {
-      // A display vuoto una calcolatrice vera ignora il %: qui cambia effetto (spento → lettura → forzatura).
-      if (!expr) return setMode((mode + 1) % 3);
+      // Dove una calcolatrice vera ignorerebbe il % (display vuoto, dopo un operatore o una parentesi aperta)
+      // e sul risultato appena calcolato, qui cambia effetto (spento → lettura → forzatura) senza toccare il display.
+      // Così funziona anche subito dopo il collegamento ("6…×" oppure il risultato dopo "=").
+      if (!expr || done || /[+\-*/(]$/.test(expr)) return setMode((mode + 1) % 3);
       if (/[\d)]$/.test(expr)) expr += '%';
     } else if (k === 'neg') {
       done = false;
@@ -301,11 +308,20 @@
     });
     b.addEventListener('pointerleave', () => { if (b.id === 'kc' && lp !== 'done') clearTimeout(lp); });
   });
-  $('bs').addEventListener('click', () => press('bs'));
+  // Pressione lunga sul tasto indietro (⌫): fine del gioco. Lo spettatore va sulla Wikipedia vera (stessa voce),
+  // il telefono si scollega e torna calcolatrice normale (nessun puntino). Funziona con qualsiasi effetto.
+  let bsT = null;
+  $('bs').addEventListener('pointerdown', () => {
+    clearTimeout(bsT);
+    bsT = setTimeout(async () => { bsT = 'done'; buzz(60); await redirect('current'); resetLocal(); setMode(0); }, 800);
+  });
+  $('bs').addEventListener('pointerup', () => { if (bsT === 'done') { bsT = null; return; } clearTimeout(bsT); bsT = null; press('bs'); });
+  ['pointerleave', 'pointercancel'].forEach((t) => $('bs').addEventListener(t, () => { if (bsT !== 'done') { clearTimeout(bsT); bsT = null; } }));
+  $('bs').addEventListener('contextmenu', (e) => e.preventDefault());
 
   // =============== Effetto attivo ===============
   // 0 = calcolatrice normale (orologio, righello e pressione lunga su C non fanno nulla, niente peek a schermo),
-  // 1 = lettura della mente (peek live), 2 = forzatura (Force F5). Si sceglie col % a display vuoto.
+  // 1 = lettura della mente (peek live), 2 = forzatura (Force F5). Si sceglie col % a display vuoto, dopo un operatore o sul risultato.
   // Resta salvato: se il telefono chiude l'app a schermo spento, alla riapertura l'effetto è ancora quello.
   let mode = 0;
   try { mode = Math.min(2, Math.max(0, parseInt(localStorage.getItem('lm_mode'), 10) || 0)); } catch {}
@@ -326,6 +342,7 @@
     $('peekline').textContent = m ? shown[m].line : '';
     lockWord(m ? shown[m].word : '');
     if (m === 2) showOuts(false);
+    if (typeof syncMoabt === 'function') syncMoabt();
     render();
   }
 
@@ -340,7 +357,9 @@
     resetLocal();
     code = r.code;
     try { sessionStorage.setItem('lm_code', code); } catch {}
+    buzz(15); // Collegato: vibrazione brevissima, solo per il mago (anche a effetto spento).
     listen();
+    syncMoabt();
     pushSubscribe();
   }
 
@@ -383,12 +402,13 @@
   let lastView = null;
   const fwInput = $('fw');
   try { fwInput.value = localStorage.getItem('lm_force') || ''; } catch {}
-  fwInput.addEventListener('input', () => { try { localStorage.setItem('lm_force', fwInput.value); } catch {} saveForceForSW(); showOuts(false); });
+  fwInput.addEventListener('input', () => { try { localStorage.setItem('lm_force', fwInput.value); } catch {} saveForceForSW(); syncMoabt(); showOuts(false); });
   const { computeOuts } = window.lemmaForce;
 
   function showOuts(fresh) {
     const words = window.lemmaForce.parseWords(fwInput.value);
     if (!lastView) return;
+    if (moOn) return showMoabt(fresh);
     if (!words.length) { $('outs').innerHTML = '<div class="none">Inserisci almeno una parola force</div>'; return; }
     const outs = computeOuts(lastView.lines || [], words);
     if (!outs.length) {
@@ -401,6 +421,56 @@
     const b = outs[0];
     show(2, `${b.word} · ${b.text}`, b.word);
     if (fresh) buzzIn(2, [30, 70, 30]);
+  }
+
+  // =============== Force MOABT ===============
+  // La pagina dello spettatore riscrive l'inizio dei paragrafi non ancora visti (con OpenAI, sul server):
+  // la prima parola lunga del primo paragrafo che inizia sullo schermo è sempre una parola force.
+  // Istruzione: "Fermati dove vuoi. Nel primo paragrafo che inizia sullo schermo, pensa alla prima parola lunga."
+  let moOn = false, moWords = window.lemmaForce.DEFAULT_MOABT, moT = null;
+  try { moOn = localStorage.getItem('lm_moabt') === '1'; } catch {}
+  $('mo').checked = moOn;
+  $('mo').addEventListener('change', () => {
+    moOn = $('mo').checked;
+    try { localStorage.setItem('lm_moabt', moOn ? '1' : '0'); } catch {}
+    if ('caches' in window) caches.open('lm-data').then((c) => c.put('moabt', new Response(moOn ? '1' : '0'))).catch(() => {});
+    syncMoabt();
+    showOuts(false);
+  });
+  function moInfo(txt) { $('moInfo').textContent = txt; }
+  // Manda al server se il MOABT è acceso e con quali parole (servono a lui per riscrivere).
+  function syncMoabt() {
+    clearTimeout(moT);
+    moT = setTimeout(async () => {
+      const on = moOn && mode === 2;
+      if (!moOn) return moInfo('');
+      const words = window.lemmaForce.parseWords(fwInput.value);
+      if (!code) return moInfo('Si attiva col collegamento. ' + wordsNote(words));
+      const r = await fetch('/api/moabt-config?code=' + code, { method: 'POST', body: JSON.stringify({ on, words }) })
+        .then(authCheck).then((x) => x.json()).catch(() => null);
+      if (!r) return moInfo('Server non raggiungibile');
+      if (!r.ai) return moInfo('Chiave OpenAI non configurata sul server: riscrittura spenta.');
+      moWords = r.words;
+      if ('caches' in window) caches.open('lm-data').then((c) => c.put('moabtWords', new Response(JSON.stringify(moWords)))).catch(() => {});
+      moInfo((r.custom ? 'Parole: ' : 'Parole predefinite: ') + moWords.join(', ') + (on ? '' : ' (attivo solo con due puntini)'));
+    }, 400);
+  }
+  const wordsNote = (words) => {
+    const short = words.filter((w) => w.length < window.lemmaForce.MIN_LEN);
+    return short.length ? `Ignorate perché sotto le ${window.lemmaForce.MIN_LEN} lettere: ${short.join(', ')}.` : '';
+  };
+  function showMoabt(fresh) {
+    const p = window.lemmaForce.moabtPick(lastView.lines, moWords);
+    if (!p || p.ambiguous) {
+      $('outs').innerHTML = `<div class="none">${p ? 'Prima parola lunga ambigua' : 'Nessun paragrafo inizia sullo schermo'}: fai scorrere ancora</div>`;
+      show(2, '✕', '✕');
+      if (fresh) buzzIn(2, 250);
+      return;
+    }
+    $('outs').innerHTML = `<div class="o"><b>${esc(p.word)}</b> — prima parola lunga del primo paragrafo che inizia sullo schermo` +
+      `<span>${p.sure ? 'Paragrafo preparato: è una parola force' : 'Paragrafo non preparato (già visto o non riscritto): è la parola vera, non una force'}</span></div>`;
+    show(2, p.word + (p.sure ? '' : ' ?'), p.word);
+    if (fresh) buzzIn(2, p.sure ? [30, 70, 30] : [30, 70, 30, 70, 30]);
   }
 
   // =============== Notifiche push (schermo bloccato / Always On Display) ===============
@@ -455,6 +525,7 @@
   notifUi();
 
   if (code) { listen(); pushSubscribe(); }
+  syncMoabt();
 
   async function redirect(target) {
     if (!code) return;
