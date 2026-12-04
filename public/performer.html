@@ -303,7 +303,16 @@
     });
     b.addEventListener('pointerleave', () => { if (b.id === 'kc' && lp !== 'done') clearTimeout(lp); });
   });
-  $('bs').addEventListener('click', () => press('bs'));
+  // Pressione lunga sul tasto indietro (⌫): fine del gioco. Lo spettatore va sulla Wikipedia vera (stessa voce),
+  // il telefono si scollega e torna calcolatrice normale (nessun puntino). Funziona con qualsiasi effetto.
+  let bsT = null;
+  $('bs').addEventListener('pointerdown', () => {
+    clearTimeout(bsT);
+    bsT = setTimeout(async () => { bsT = 'done'; buzz(60); await redirect('current'); resetLocal(); setMode(0); }, 800);
+  });
+  $('bs').addEventListener('pointerup', () => { if (bsT === 'done') { bsT = null; return; } clearTimeout(bsT); bsT = null; press('bs'); });
+  ['pointerleave', 'pointercancel'].forEach((t) => $('bs').addEventListener(t, () => { if (bsT !== 'done') { clearTimeout(bsT); bsT = null; } }));
+  $('bs').addEventListener('contextmenu', (e) => e.preventDefault());
 
   // =============== Effetto attivo ===============
   // 0 = calcolatrice normale (orologio, righello e pressione lunga su C non fanno nulla, niente peek a schermo),
@@ -342,6 +351,7 @@
     resetLocal();
     code = r.code;
     try { sessionStorage.setItem('lm_code', code); } catch {}
+    buzz(15); // Collegato: vibrazione brevissima, solo per il mago (anche a effetto spento).
     listen();
     pushSubscribe();
   }

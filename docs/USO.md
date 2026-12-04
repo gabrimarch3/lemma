@@ -43,7 +43,7 @@ Per provarlo dai telefoni, apri `http://IP-DEL-COMPUTER:3000/`: telefoni e Mac d
 Si può cambiare effetto anche durante la routine: quello che lo spettatore ha già fatto resta in cronologia.
 
 1. Lo spettatore apre il sito di copertura: una pagina identica a Wikipedia intitolata "Statistiche di Wikipedia". Legge ad alta voce il numero delle pagine totali (8 cifre, inizia con 6).
-2. Tu digiti il numero nella calcolatrice e premi **×**. Se il numero è valido il telefono è collegato, senza nessun segnale visibile.
+2. Tu digiti il numero nella calcolatrice e premi **×**. Se il numero è valido il telefono è collegato: lo senti da una vibrazione brevissima, senza nessun segnale visibile.
 3. Lo spettatore legge "Parole in media per voce" (612). Tu digiti `612` e premi **=**: il risultato giustifica l'uso del telefono.
 4. Lo spettatore tocca la lente o il logo di Wikipedia, cerca un argomento qualsiasi e apre la voce.
    - Se il pairing non è avvenuto, ogni link porta alla Wikipedia vera: il trucco non si "scopre" mai.
@@ -70,7 +70,8 @@ Si può cambiare effetto anche durante la routine: quello che lo spettatore ha g
    - Se nessuna parola force è in un punto naturale, non c'è uscita: lasci scorrere ancora lo spettatore.
    - Vibrazione: due colpi brevi se c'è un'uscita, uno lungo se non ce n'è e devi far scorrere ancora.
    - La parola è nel testo vero, quindi dopo il redirect lo spettatore la ritrova sulla Wikipedia reale.
-9. **Reset connessione:** "Cancella cronologia" scollega il telefono e lo rimette pronto per un nuovo pairing. La sessione dello spettatore resta attiva fino alla scadenza.
+9. **Fine del gioco:** tieni premuto il tasto indietro (⌫, non C) per poco meno di un secondo. Lo spettatore passa alla stessa voce sulla Wikipedia vera, il telefono si scollega e torna calcolatrice normale (nessun puntino). Il display non cambia.
+10. **Reset connessione:** "Cancella cronologia" scollega il telefono e lo rimette pronto per un nuovo pairing. La sessione dello spettatore resta attiva fino alla scadenza.
 
 ## Comportamenti di sicurezza
 
