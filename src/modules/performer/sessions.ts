@@ -29,6 +29,8 @@ export interface Session {
   pushNext: string | null;
   pushSig: string | null;
   pushAt: number;
+  /** Force MOABT scelto dal mago: parole force (solo per la durata della sessione) e paragrafi già riscritti. */
+  moabt: { on: boolean; words: string[]; used: number };
 }
 
 // ---------- Numero di collegamento ----------
@@ -72,6 +74,7 @@ export class SessionStore {
       code, created: Date.now(), lastSeen: Date.now(), owner: null, paired: false, connected: false,
       events: [], performers: new Set(), spectators: new Set(), pushSubs: new Map(),
       pushTimer: null, pushNext: null, pushSig: null, pushAt: 0,
+      moabt: { on: false, words: [], used: 0 },
     };
     this.#sessions.set(code, s);
     return s;

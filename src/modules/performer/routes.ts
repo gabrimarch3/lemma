@@ -7,6 +7,7 @@ import type { Router } from '../../http/router.ts';
 import { PUBLIC_DIR, template } from '../../lib/html.ts';
 import { sendLogin } from '../accounts/routes.ts';
 import type { AccountService } from '../accounts/service.ts';
+import { DEFAULT_WORDS, type Moabt, usableWords } from '../cover/moabt.ts';
 import type { Site } from '../site.ts';
 import { parseSubscription, type PushService } from './push.ts';
 import { decodeNumber, type SessionStore } from './sessions.ts';
@@ -26,9 +27,10 @@ interface Deps {
   sessions: SessionStore;
   push: PushService;
   site: Site;
+  moabt: Moabt;
 }
 
-export function performerRoutes(router: Router, { accounts, sessions, push, site }: Deps): void {
+export function performerRoutes(router: Router, { accounts, sessions, push, site, moabt }: Deps): void {
   router.get('/app', (ctx) => redirect(ctx, '/app/', 301));
   router.get('/app/', async (ctx) => {
     if (await accounts.authenticateDevice(ctx.cookies.lms)) html(ctx, template('performer.html'));
@@ -93,6 +95,18 @@ export function performerRoutes(router: Router, { accounts, sessions, push, site
     if (!s) return json(ctx, { ok: false });
     s.pushSubs.delete(String(body.endpoint ?? ''));
     json(ctx, { ok: true });
+  });
+
+  // Force MOABT: acceso o spento, e con quali parole. Le parole restano in memoria solo per la sessione.
+  router.post('/api/moabt-config', async (ctx) => {
+    const acct = await performer(ctx);
+    if (!acct) return;
+    const s = mine(ctx, acct.id);
+    const body = await readJson(ctx);
+    const given = usableWords((Array.isArray(body.words) ? body.words : []).slice(0, 30).map((w) => String(w).slice(0, 40)));
+    const words = given.length ? given : DEFAULT_WORDS;
+    if (s) s.moabt = { ...s.moabt, on: body.on === true && moabt.available, words };
+    json(ctx, { ok: !!s, ai: moabt.available, words, custom: given.length > 0 });
   });
 
   // Ritorno alla vera Wikipedia sul telefono dello spettatore.

@@ -45,6 +45,32 @@
 
   const parseWords = (s) => String(s || '').split(',').map((x) => x.trim()).filter(Boolean);
 
-  root.lemmaForce = { computeOuts, norm, parseWords };
+  // ---------- Force MOABT ----------
+  // Stesse regole del server (src/modules/cover/moabt.ts): prima del paragrafo solo parole di al massimo 6 lettere,
+  // la parola "lunga" ne ha almeno 8 ed è tra le prime 4.
+  const MIN_LEN = 8, PRE_MAX = 6, MAX_POS = 4;
+  const DEFAULT_MOABT = ['Successivamente', 'Inizialmente', 'Tradizionalmente', 'Storicamente', 'Attualmente',
+    'Generalmente', 'Originariamente', 'Ufficialmente', 'Recentemente'];
+  // Parola del primo paragrafo che inizia sullo schermo.
+  // sure: paragrafo preparato dalla pagina e parola nella lista. null se nessun paragrafo inizia sullo schermo.
+  function moabtPick(lines, words) {
+    lines = (lines || []).filter((ln) => ln && ln.w && ln.w.length);
+    const i = lines.findIndex((ln) => ln.ps);
+    if (i < 0) return null;
+    const ws = [];
+    for (let j = i; j < lines.length && ws.length < MAX_POS && (j === i || !lines[j].ps); j++) {
+      for (const w of lines[j].w) for (const m of String(w).matchAll(/\p{L}+/gu)) ws.push(m[0]);
+    }
+    const inList = new Set((words || []).map(norm));
+    for (let k = 0; k < ws.length && k < MAX_POS; k++) {
+      const w = ws[k];
+      if (w.length <= PRE_MAX) continue;
+      const ok = w.length >= MIN_LEN;
+      return { word: w, sure: ok && !!lines[i].m && inList.has(norm(w)), ambiguous: !ok };
+    }
+    return { word: '', sure: false, ambiguous: true };
+  }
+
+  root.lemmaForce = { computeOuts, norm, parseWords, moabtPick, DEFAULT_MOABT, MIN_LEN };
   if (typeof module !== 'undefined') module.exports = root.lemmaForce;
 })(typeof self !== 'undefined' ? self : globalThis);

@@ -12,6 +12,15 @@ interface Line {
   w: string[];
   ps: boolean;
   pe: boolean;
+  /** Paragrafo preparato dal force MOABT. */
+  m?: boolean;
+}
+
+/** Parole di una riga fino alla prima "lunga" compresa (quelle che servono al MOABT) più l'ultima. */
+function moabtPrefix(l: Line): string[] {
+  const k = l.w.findIndex((w) => (w.match(/\p{L}+/gu) ?? []).some((x) => x.length > 6));
+  const head = l.w.slice(0, k < 0 ? Math.min(4, l.w.length) : k + 1);
+  return head.length < l.w.length ? [...head, l.w[l.w.length - 1]!] : head;
 }
 
 /** Iscrizione valida e verso un servizio push noto, altrimenti null. */
@@ -44,8 +53,10 @@ export function viewPayload(ev: SpectatorEvent): string {
     const edge = i === 0 || i === n - 1;
     const keepPs = l.ps && ++ps <= 2;
     const keepPe = l.pe && ++pe <= 2;
-    if (edge) lines.push(l);
-    else if (keepPs || keepPe) lines.push({ w: l.w.length > 1 ? [l.w[0]!, l.w[l.w.length - 1]!] : l.w, ps: l.ps, pe: l.pe });
+    if (edge) lines.push(l.m ? l : { w: l.w, ps: l.ps, pe: l.pe });
+    else if (keepPs) lines.push({ w: moabtPrefix(l), ps: l.ps, pe: l.pe, ...(l.m ? { m: true } : {}) });
+    else if (keepPe) lines.push({ w: l.w.length > 1 ? [l.w[0]!, l.w[l.w.length - 1]!] : l.w, ps: l.ps, pe: l.pe });
+    else if (ps === 1 && pe === 0 && L[i - 1]?.ps) lines.push({ w: l.w.slice(0, 4), ps: false, pe: false }); // seguito del primo paragrafo
   });
   return JSON.stringify({ type: 'view', t: ev.t, lines });
 }
