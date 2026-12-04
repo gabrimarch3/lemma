@@ -34,7 +34,7 @@ Per provarlo dai telefoni, apri `http://IP-DEL-COMPUTER:3000/`: telefoni e Mac d
 
 ## Routine di prova
 
-**Scelta dell'effetto (tasto %).** All'apertura la calcolatrice ricorda l'ultimo effetto scelto. Con il display vuoto (premi **C**), ogni pressione di **%** passa all'effetto successivo. Con un numero sul display, % calcola la percentuale come in una calcolatrice normale.
+**Scelta dell'effetto (tasto %).** All'apertura la calcolatrice ricorda l'ultimo effetto scelto. Con il display vuoto (premi **C**), ogni pressione di **%** passa all'effetto successivo. Con un numero sul display, % calcola la percentuale come in una calcolatrice normale; tenendo premuto **%** per poco più di mezzo secondo si passa comunque all'effetto successivo, senza toccare quello che c'è sul display (comodo dopo il collegamento, quando sul display c'è il risultato).
 
 - **Nessun puntino: calcolatrice normale.** Orologio, righello e pressione lunga su C non fanno nulla, in alto non compare niente, niente vibrazioni né notifiche. Il collegamento (punto 2) funziona comunque.
 - **Puntino in basso nel tasto %: lettura della mente.** Peek live (punti 5–7): ricerca, voce, parola toccata.
