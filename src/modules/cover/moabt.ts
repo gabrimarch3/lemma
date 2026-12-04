@@ -74,6 +74,7 @@ export function checkRewrite(orig: string, next: string, words: string[]): strin
     if ((m[2] ?? null) !== src.get(id)) return null;
     used.add(id);
   }
+  if (used.size !== src.size) return null; // link o note persi: si perderebbero informazioni (date, nomi)
   const rest = next.replace(TOKEN_RE, '');
   if (/[⟦⟧⟪⟫<>]/.test(rest)) return null;
   // Cambio minimo: lunghezza simile all'originale.
@@ -82,21 +83,65 @@ export function checkRewrite(orig: string, next: string, words: string[]): strin
   if (b < a * 0.6 || b > a * 1.6 + 40) return null;
   const w = forcedWord(next, words);
   if (!w) return null;
+  // Maiuscola rimasta a metà frase: "Inizialmente La costruzione…", "Successivamente, Nel 1990…".
+  const plain = next.replace(TOKEN_RE, '⟦⟧');
+  const after = plain.slice(plain.search(new RegExp(w, 'i')) + w.length).match(/^[\s,;:]*(\p{Lu}\p{Ll}*)/u);
+  const firstOrig = (orig.replace(TOKEN_RE, '⟦⟧').match(/^\s*(\p{L}+)/u) ?? [])[1];
+  if (after && firstOrig && after[1] === firstOrig) return null;
+  // Cambio minimo, controllato parola per parola: si aggiunge solo la parola force e se ne tolgono al massimo 2
+  // (es. "Oggi" sostituito da "Attualmente"). Nessun fatto aggiunto, tolto o cambiato.
+  const bag = (t: string) => {
+    const m = new Map<string, number>();
+    for (const x of visibleText(t).match(/[\p{L}\p{N}]+/gu) ?? []) m.set(normWord(x), (m.get(normWord(x)) ?? 0) + 1);
+    return m;
+  };
+  const before = bag(orig);
+  const now = bag(next);
+  now.set(normWord(w), (now.get(normWord(w)) ?? 0) - 1);
+  let added = 0;
+  let removed = 0;
+  for (const [k, n] of now) added += Math.max(0, n - (before.get(k) ?? 0));
+  for (const [k, n] of before) removed += Math.max(0, n - (now.get(k) ?? 0));
+  if (added > 0 || removed > 2) return null;
+  // Due avverbi di tempo di fila ("Attualmente oggi", "Recentemente dal 2007").
+  if (new RegExp(w + '[\\s,]+(oggi|ora|poi|inoltre|dal|in seguito|in origine|ancora)\\b', 'iu').test(visibleText(next))) return null;
   // La parola force una volta sola nella frase: niente ripetizioni innaturali.
   if (letters(visibleText(next)).filter((x) => normWord(x) === normWord(w)).length !== 1) return null;
   return w;
 }
 
-const SYSTEM = `Sei un redattore esperto di Wikipedia in italiano. Ricevi le prime frasi di alcuni paragrafi di una voce e una lista di PAROLE.
-Per ogni paragrafo riscrivi SOLO la frase data, in modo che contenga una delle PAROLE, rispettando TUTTE queste regole:
-1. La parola va scritta esattamente come nella lista (al massimo con l'iniziale maiuscola se apre la frase). Non flettere, non cambiare genere o numero.
-2. La parola deve stare tra le prime 4 parole della frase e TUTTE le parole prima di essa devono avere al massimo 6 lettere. La soluzione migliore è quasi sempre metterla come prima parola.
-3. Scegli la parola che si adatta meglio al senso del paragrafo. Paragrafi vicini dovrebbero usare parole diverse.
-4. Cambia il meno possibile: il resto della frase resta identico all'originale, parola per parola. Al massimo aggiusta una congiunzione o un avverbio vicino (es. togli "Inoltre," o "Poi" se metti "Successivamente").
-5. Non inventare fatti, date o nomi. Il registro resta neutro ed enciclopedico, come Wikipedia. Grammatica e punteggiatura perfette.
-6. La parola scelta deve comparire una volta sola nella frase. Nessun'altra parola di 7 o più lettere prima di essa.
-7. I segnaposto ⟦n⟧testo⟦/n⟧ (link) e ⟪n⟫ (note) vanno conservati tali e quali, con lo stesso testo interno. Puoi spostarli, mai crearne di nuovi o modificarne il testo.
-8. Se non è possibile senza forzare il senso o la grammatica, rispondi null per quel paragrafo.
+const SYSTEM = `Sei un redattore esperto di Wikipedia in lingua italiana. Ricevi la prima frase di alcuni paragrafi di una voce e una lista di PAROLE.
+Per ogni paragrafo riscrivi SOLO quella frase perché contenga una delle PAROLE. Chi legge deve pensare che la frase sia sempre stata così: italiano impeccabile, registro enciclopedico neutro.
+
+REGOLE DURE (se ne violi una la riscrittura viene scartata):
+- La parola va scritta esattamente come nella lista (iniziale maiuscola solo se apre la frase). Mai flessa.
+- Deve stare tra le prime 4 parole della frase e TUTTE le parole prima di essa devono avere al massimo 6 lettere. Quasi sempre: la metti come prima parola.
+- Compare una volta sola. Prima di essa nessuna parola di 7 o più lettere.
+- I segnaposto ⟦n⟧testo⟦/n⟧ (link) e ⟪n⟫ (note) restano identici, testo interno compreso. Puoi spostarli, mai crearne o modificarne il testo.
+- Il resto della frase resta uguale all'originale.
+
+QUALITÀ (fondamentale):
+- Quando metti la parola in testa, la parola che prima apriva la frase va in minuscolo (articoli, preposizioni, avverbi: "La costruzione" → "Inizialmente la costruzione"). I nomi propri restano maiuscoli.
+- Metti la virgola dove l'italiano la richiede, per esempio prima di un complemento di tempo o luogo: "Successivamente, nel Medioevo, il Colosseo…".
+- Se la frase inizia già con un avverbio o una locuzione di senso simile (Oggi, Poi, In seguito, Inizialmente, In origine, Inoltre, Ancora oggi…), SOSTITUISCILA invece di accumulare: "Oggi l'anfiteatro è…" → "Attualmente l'anfiteatro è…". Mai "Attualmente oggi", mai "Recentemente dal 2007".
+- Scegli la parola che è VERA e naturale per quel contenuto: "Attualmente" per il presente, "Successivamente" per un fatto che segue cronologicamente il paragrafo precedente, "Inizialmente/Originariamente" per le origini, "Storicamente/Tradizionalmente" per usi e consuetudini del passato, "Generalmente" per affermazioni generali. Non aggiungere sfumature false (non usare "Ufficialmente" se nulla è ufficiale).
+- Non creare accostamenti goffi o ridondanti: niente "Inizialmente … fu iniziata", niente "Generalmente … deriva probabilmente" (due modalità che si scontrano), niente avverbio che contraddice un "probabilmente", "forse", "secondo alcuni". In questi casi scegli un'altra parola o rispondi null.
+- Non togliere né cambiare informazioni: date, nomi, numeri e link restano tutti. Puoi togliere al massimo l'avverbio iniziale che sostituisci.
+- Paragrafi vicini usano parole diverse, se possibile.
+- Se nessuna parola si adatta senza cambiare il senso o suonare forzata, rispondi null: è molto meglio di una frase innaturale.
+
+ESEMPI
+Originale: "Nel ⟦1⟧Medioevo⟦/1⟧ il Colosseo fu adibito a fortezza."
+Buona: "Successivamente, nel ⟦1⟧Medioevo⟦/1⟧, il Colosseo fu adibito a fortezza."
+Cattiva: "Storicamente Nel ⟦1⟧Medioevo⟦/1⟧ il Colosseo fu adibito a fortezza." (maiuscola sbagliata, virgole mancanti)
+
+Originale: "Oggi l'edificio ospita un museo."
+Buona: "Attualmente l'edificio ospita un museo."
+Cattiva: "Attualmente oggi l'edificio ospita un museo."
+
+Originale: "La chiesa fu costruita nel 1200 dai monaci benedettini."
+Buona: "Originariamente la chiesa fu costruita nel 1200 dai monaci benedettini."
+
 Rispondi solo con JSON: {"items":[{"id":<id>,"text":"<frase riscritta>"|null}]}`;
 
 export interface OpenAiConfig {
@@ -141,10 +186,15 @@ export class Moabt {
         console.warn('[moabt] OpenAI non ha risposto:', (e as Error).message);
         return out;
       }
+      // La stessa parola al massimo due volte per gruppo di paragrafi: ripetuta di continuo si noterebbe.
+      const uses = new Map<string, number>();
+      for (const o of out) uses.set(normWord(o.word), (uses.get(normWord(o.word)) ?? 0) + 1);
       for (const p of todo) {
         const it = items.find((x) => Number(x.id) === p.id);
         const text = typeof it?.text === 'string' ? it.text.trim() : '';
-        const word = text ? checkRewrite(p.text, text, ws) : null;
+        let word = text ? checkRewrite(p.text, text, ws) : null;
+        if (word && (uses.get(normWord(word)) ?? 0) >= 2) word = null;
+        if (word) uses.set(normWord(word), (uses.get(normWord(word)) ?? 0) + 1);
         const v = word ? { id: p.id, text, word } : null;
         this.#remember(key(p), v);
         if (v) out.push(v);
