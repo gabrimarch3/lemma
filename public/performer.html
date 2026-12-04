@@ -265,8 +265,10 @@
       if (opens > 0 && /[\d)%]$/.test(expr)) expr += ')';
       else expr += (/[\d)%]$/.test(expr) ? '*' : '') + '(';
     } else if (k === '%') {
-      // A display vuoto una calcolatrice vera ignora il %: qui cambia effetto (spento → lettura → forzatura).
-      if (!expr) return setMode((mode + 1) % 3);
+      // Dove una calcolatrice vera ignorerebbe il % (display vuoto, dopo un operatore o una parentesi aperta)
+      // e sul risultato appena calcolato, qui cambia effetto (spento → lettura → forzatura) senza toccare il display.
+      // Così funziona anche subito dopo il collegamento ("6…×" oppure il risultato dopo "=").
+      if (!expr || done || /[+\-*/(]$/.test(expr)) return setMode((mode + 1) % 3);
       if (/[\d)]$/.test(expr)) expr += '%';
     } else if (k === 'neg') {
       done = false;
@@ -289,32 +291,23 @@
   }
 
   // Tasti. Pressione lunga su C = redirect alla pagina reale (sezione corrente).
-  // Pressione lunga su % = effetto successivo, con qualsiasi cosa sul display (es. il risultato dopo il collegamento):
-  // il display non cambia, cambiano solo i puntini.
-  const longPress = {
-    C: { ms: 800, ok: () => mode, run: () => { redirect('current'); buzz(60); } },
-    '%': { ms: 600, ok: () => true, run: () => setMode((mode + 1) % 3) },
-  };
   let lp = null;
   document.querySelectorAll('.k').forEach((b) => {
-    const L = longPress[b.dataset.k];
     b.addEventListener('pointerdown', () => {
       wake();
-      clearTimeout(lp); lp = null;
-      if (L && L.ok()) lp = setTimeout(() => { lp = 'done'; L.run(); }, L.ms);
+      if (b.id === 'kc' && mode) lp = setTimeout(() => { lp = 'done'; redirect('current'); buzz(60); }, 800);
     });
     b.addEventListener('pointerup', () => {
-      if (L) { clearTimeout(lp); if (lp === 'done') { lp = null; return; } lp = null; }
+      if (b.id === 'kc') { clearTimeout(lp); if (lp === 'done') { lp = null; return; } }
       press(b.dataset.k);
     });
-    b.addEventListener('pointerleave', () => { if (L && lp !== 'done') clearTimeout(lp); });
-    b.addEventListener('contextmenu', (e) => e.preventDefault());
+    b.addEventListener('pointerleave', () => { if (b.id === 'kc' && lp !== 'done') clearTimeout(lp); });
   });
   $('bs').addEventListener('click', () => press('bs'));
 
   // =============== Effetto attivo ===============
   // 0 = calcolatrice normale (orologio, righello e pressione lunga su C non fanno nulla, niente peek a schermo),
-  // 1 = lettura della mente (peek live), 2 = forzatura (Force F5). Si sceglie col % a display vuoto o tenendo premuto %.
+  // 1 = lettura della mente (peek live), 2 = forzatura (Force F5). Si sceglie col % a display vuoto, dopo un operatore o sul risultato.
   // Resta salvato: se il telefono chiude l'app a schermo spento, alla riapertura l'effetto è ancora quello.
   let mode = 0;
   try { mode = Math.min(2, Math.max(0, parseInt(localStorage.getItem('lm_mode'), 10) || 0)); } catch {}
