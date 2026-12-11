@@ -4,10 +4,3 @@ node_modules/
 .claude/
 data/
 prototype/data/
-video/node_modules/
-video/out/
-video/.cache/
-video/public/snap/
-video/src/generated/
-video/public/audio/it/
-video/public/audio/en/
