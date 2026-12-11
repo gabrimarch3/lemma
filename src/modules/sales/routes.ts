@@ -1,7 +1,7 @@
 // Dominio di vendita: pagina di vendita, area personale e guida al metodo.
 import fs from 'node:fs';
 import path from 'node:path';
-import { cookie, html, redirect, send, type Ctx } from '../../http/context.ts';
+import { cookie, html, redirect, send, sendFileRange, type Ctx } from '../../http/context.ts';
 import type { Router } from '../../http/router.ts';
 import { esc, PUBLIC_DIR, readText, ROOT, template } from '../../lib/html.ts';
 import { DEFAULT_LANG, render, t } from '../../lib/i18n.ts';
@@ -88,6 +88,29 @@ export function salesRoutes(router: Router, { accounts, site }: Deps): void {
     if (!a) return sendLogin(ctx, site, '/area/guida/');
     html(ctx, render(template('guide.html').replace('{{ACTIVATE}}', a.activate), a.lang, { ...site.pageVars(ctx), GUIDE: guideHtml(ctx, site, a.lang) }, a.params));
   });
+
+  // Video della guida (guide/video/<lingua>/<capitolo>.mp4 e .jpg): solo con accesso all'area, come la guida.
+  router.get(/^\/area\/guida\/video\/[a-z]{2}\/[a-z]+\.(mp4|jpg)$/, async (ctx) => {
+    if (!(await areaContext(ctx))) return send(ctx, 401, 'Unauthorized', 'text/plain; charset=utf-8');
+    const file = path.join(VIDEO_DIR, ctx.path.slice('/area/guida/video/'.length));
+    sendFileRange(ctx, file, file.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg', { 'cache-control': 'private, max-age=86400' });
+  });
+}
+
+const VIDEO_DIR = path.join(ROOT, 'guide', 'video');
+/** Capitoli con un video, nell'ordine della guida (gli id sono quelli delle sezioni). */
+const VIDEO_CHAPTERS = ['prima', 'arrivo', 'effetto', 'peek', 'bloccato', 'ritorno', 'forzatura', 'routine'];
+
+/** Mette il video del capitolo in cima alla sezione, sotto il titolo; il testo resta sotto. */
+function withVideos(src: string, lang: string): string {
+  const vlang = fs.existsSync(path.join(VIDEO_DIR, lang)) ? lang : DEFAULT_LANG;
+  for (const id of VIDEO_CHAPTERS) {
+    if (!fs.existsSync(path.join(VIDEO_DIR, vlang, `${id}.mp4`))) continue;
+    const url = `/area/guida/video/${vlang}/${id}`;
+    src = src.replace(new RegExp(`(<section id="${id}">[\\s\\S]*?<div class="sh">[\\s\\S]*?</div>)`), (all) =>
+      `${all}\n  <div class="vid"><video controls playsinline preload="none" poster="${url}.jpg" src="${url}.mp4"></video></div>`);
+  }
+  return src;
 }
 
 /** Contenuto della guida nella lingua scelta (guide/<lingua>.html, altrimenti italiano). */
@@ -104,6 +127,6 @@ function guideHtml(ctx: Ctx, site: Site, lang: string): string {
   };
   const file = path.join(ROOT, 'guide', `${lang}.html`);
   const src = readText(fs.existsSync(file) ? file : path.join(ROOT, 'guide', `${DEFAULT_LANG}.html`));
-  return src.replace(/\{\{(\w+)\}\}/g, (_, k: string) => vars[k] ?? '');
+  return withVideos(src.replace(/\{\{(\w+)\}\}/g, (_, k: string) => vars[k] ?? ''), lang);
 }
 

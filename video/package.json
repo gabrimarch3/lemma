@@ -1,0 +1,27 @@
+{
+  "name": "lemma-video",
+  "private": true,
+  "type": "module",
+  "description": "Video-guida di Lemma: Remotion con i componenti veri della calcolatrice, del sito di statistiche e di Wikipedia.",
+  "scripts": {
+    "prepare-assets": "node scripts/prepare.ts",
+    "timings": "node scripts/timings.ts",
+    "studio": "remotion studio",
+    "render": "node scripts/render.ts",
+    "stills": "node scripts/stills.ts"
+  },
+  "dependencies": {
+    "@remotion/bundler": "^4.0.549",
+    "@remotion/cli": "^4.0.549",
+    "@remotion/renderer": "^4.0.549",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "^4.0.549"
+  },
+  "devDependencies": {
+    "@fontsource/roboto": "^5.3.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "typescript": "^5.9.3"
+  }
+}

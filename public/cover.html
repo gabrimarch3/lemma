@@ -1,80 +1,101 @@
 <!doctype html>
-<html lang="it">
+<html lang="{{LANG}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Quanti articoli ci sono su Wikipedia? Statistiche aggiornate | Enciclometro</title>
-<meta name="description" content="Quanti articoli ci sono su Wikipedia? Numero di voci in italiano, pagine totali in tutte le lingue e parole medie per voce, aggiornati ogni giorno.">
-<link rel="canonical" href="{{BASE}}/">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+<link rel="canonical" href="{{CANONICAL}}">
+{{ALTERNATES}}
+<link rel="icon" type="image/svg+xml" href="{{FAVICON}}">
+<meta name="theme-color" content="#ffffff">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Enciclometro">
-<meta property="og:title" content="Quanti articoli ci sono su Wikipedia?">
-<meta property="og:description" content="Voci, pagine e parole di Wikipedia: le statistiche aggiornate ogni giorno.">
-<meta property="og:url" content="{{BASE}}/">
-<meta property="og:locale" content="it_IT">
+<meta property="og:site_name" content="{{NAME}}">
+<meta property="og:title" content="{{H1}}">
+<meta property="og:description" content="{{OG_DESCRIPTION}}">
+<meta property="og:url" content="{{CANONICAL}}">
+<meta property="og:locale" content="{{OG_LOCALE}}">
 <script type="application/ld+json">{{JSONLD}}</script>
 <style>
-  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2433; --muted:#6b7385; --accent:#2f6fde; --line:#e3e6ec; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  header { background:#fff; border-bottom:1px solid var(--line); padding:14px 16px; display:flex; align-items:center; gap:10px; }
-  .logo { width:28px; height:28px; border-radius:7px; background:linear-gradient(135deg,#2f6fde,#5fb0ff); display:grid; place-items:center; color:#fff; font-weight:700; font-size:15px; }
-  header b { font-size:17px; letter-spacing:.2px; }
-  main { max-width:640px; margin:0 auto; padding:20px 16px 40px; }
-  h1 { font-size:24px; line-height:1.25; margin:6px 0 6px; }
-  .lead { color:var(--muted); margin:0 0 18px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px; margin-bottom:12px; }
-  .label { color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.6px; }
-  .big { font-size:40px; font-weight:700; letter-spacing:-.5px; font-variant-numeric:tabular-nums; margin:2px 0; }
-  .mid { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; margin:2px 0; }
-  .note { color:var(--muted); font-size:13px; }
-  .grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .grid .card { margin:0; }
-  .grid .mid { font-size:24px; }
-  .live { display:inline-flex; align-items:center; gap:6px; font-size:12px; color:#1a8f4a; }
-  .live::before { content:""; width:7px; height:7px; border-radius:50%; background:#1a8f4a; }
-  article { margin:22px 0; color:#333; }
-  article h2 { font-size:18px; margin:18px 0 6px; }
-  .cta { display:block; text-align:center; background:var(--accent); color:#fff; text-decoration:none; font-weight:600; padding:15px; border-radius:12px; margin-top:24px; font-size:17px; }
-  footer { text-align:center; color:var(--muted); font-size:12px; padding:20px 16px 30px; }
+  :root { --ink:#202122; --soft:#54595d; --faint:#72777d; --rule:#eaecf0; --link:#1f5fd1;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Noto Serif","Times New Roman",serif; }
+  *, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+  body { font:400 17px/1.6 var(--serif); color:var(--ink); background:#fff; text-align:center; padding:0 12px; -webkit-text-size-adjust:100%; }
+  a { color:var(--link); text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:3px; }
+  a:hover { text-decoration-thickness:2px; }
+  a:focus-visible, button:focus-visible { outline:2px solid var(--link); outline-offset:2px; border-radius:2px; }
+
+  .brand { display:inline-flex; align-items:center; gap:8px; margin:18px auto 0; color:var(--ink); text-decoration:none; font-size:18px; font-weight:700; letter-spacing:.2px; }
+  .brand span i { font-style:normal; color:var(--link); }
+
+  #content { max-width:720px; margin:4vh auto 0; position:relative; }
+  #content::before { content:""; position:absolute; inset:60px 0 auto; height:min(560px, 92vw); background:url("{{WATERMARK}}") center/contain no-repeat; opacity:.05; pointer-events:none; z-index:-1; }
+  h1 { font-weight:700; font-size:clamp(27px, 5vw, 38px); line-height:1.15; letter-spacing:-.01em; }
+  h2 { font-size:clamp(17px, 3vw, 21px); font-weight:400; font-style:italic; color:var(--soft); margin:10px 10px 26px; }
+  p { font-size:clamp(16px, 2.8vw, 20px); margin-bottom:14px; }
+  strong { font-weight:700; letter-spacing:.5px; font-variant-numeric:tabular-nums; }
+  .number { font-weight:700; font-size:clamp(42px, 9.5vw, 66px); line-height:1.1; letter-spacing:clamp(4px, 1.4vw, 10px); font-variant-numeric:tabular-nums lining-nums; padding:6px 0 4px; margin-bottom:12px; }
+  .refresh { border:0; background:none; cursor:pointer; color:var(--faint); vertical-align:-2px; margin-left:4px; padding:2px; line-height:0; }
+  .refresh:hover { color:var(--ink); }
+  .refresh svg { transition:transform .6s ease; }
+  .refresh.spin svg { transform:rotate(720deg); }
+  .edition { font-size:clamp(14px, 2.4vw, 16px); color:var(--soft); }
+
+  .biglink { display:inline-flex; flex-direction:column; align-items:center; gap:6px; margin:18px 0 8px; font-weight:700; font-size:1.3em; text-underline-offset:4px; }
+  .biglink svg { filter:drop-shadow(0 3px 7px rgba(0,0,0,.25)); transition:transform .25s ease; }
+  .biglink:hover svg { transform:translateY(-2px) scale(1.03); }
+
+  details { max-width:580px; margin:28px auto 0; text-align:left; border-top:1px solid var(--rule); padding-top:14px; }
+  summary { cursor:pointer; text-align:center; color:var(--soft); font-style:italic; font-size:16px; list-style:none; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:" ▾"; font-style:normal; font-size:12px; }
+  details[open] summary::after { content:" ▴"; }
+  details h3 { font-size:17px; margin:16px 0 4px; }
+  details p { font-size:15.5px; color:#333; margin:0; }
+
+  .smaller { font-size:13px; line-height:1.8; color:var(--faint); max-width:580px; margin:16px auto 0; padding-top:12px; border-top:1px solid var(--rule); }
+  .smaller + .smaller { border-top:0; padding-top:0; margin-top:4px; }
+  .smaller u { text-decoration:none; font-weight:700; color:var(--soft); }
+  .langs { display:flex; flex-wrap:wrap; justify-content:center; gap:4px; margin:14px auto 28px; }
+  .langs a { font-size:12px; line-height:1; color:var(--faint); text-decoration:none; padding:6px 10px; border-radius:999px; }
+  .langs a:hover { color:var(--link); background:var(--rule); }
+  .langs a.current { color:var(--soft); font-weight:700; background:var(--rule); pointer-events:none; }
+
+  @media (max-width:500px) { #content { margin-top:22px; } .number { font-size:44px; letter-spacing:5px; } }
+  @media (max-width:340px) { .number { font-size:36px; letter-spacing:3px; } h1 { font-size:24px; } }
+  @media (prefers-reduced-motion:reduce) { * { transition-duration:.01ms !important; } }
 </style>
 </head>
 <body>
-<header><div class="logo">E</div><b>Enciclometro</b></header>
-<main>
-  <h1>Quanti articoli ci sono su Wikipedia?</h1>
-  <p class="lead">Le dimensioni dell'enciclopedia libera, stimate ogni giorno su tutte le edizioni linguistiche.</p>
+<a class="brand" href="{{HOME}}">{{LOGO_SMALL}}<span>{{NAME_A}}<i>{{NAME_B}}</i></span></a>
+<div id="content">
+  <h1>{{H1}}</h1>
+  <h2>{{H2}}</h2>
+  <p>{{BEFORE}}</p>
+  <div class="number" id="counter">{{TOTAL}}</div>
+  <p>{{AFTER}} <button class="refresh" id="refresh" type="button" aria-label="{{REFRESH}}" title="{{REFRESH}}"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 8a5.5 5.5 0 1 1-1.6-3.9"/><path d="M13.5 2.2v3.2h-3.2"/></svg></button></p>
+  <p>{{WORDS}}</p>
+  {{EDITION}}
 
-  <div class="card">
-    <div class="label">Pagine totali, tutte le lingue</div>
-    <div class="big">{{TOTAL}}</div>
-    <span class="live">Stima aggiornata oggi</span>
-  </div>
+  <a class="biglink" href="{{WIKI_LINK}}">{{LOGO_BIG}}{{VISIT}} ›</a>
 
-  <div class="card">
-    <div class="label">Parole in media per voce</div>
-    <div class="mid">612</div>
-    <div class="note">Media calcolata sulle voci enciclopediche, escluse le pagine di servizio.</div>
-  </div>
+  <details id="faq">
+    <summary>{{MORE}}</summary>
+    {{FAQ}}
+  </details>
 
-  <div class="grid">
-    <div class="card"><div class="label">Edizioni</div><div class="mid">340+</div><div class="note">lingue attive</div></div>
-    <div class="card"><div class="label">Nata nel</div><div class="mid">2001</div><div class="note">15 gennaio</div></div>
-  </div>
+  <p class="smaller">{{SMALL1}} | <a href="#faq" id="method">{{METHOD}}</a> | <a href="{{PRIVACY_URL}}">{{PRIVACY}}</a></p>
+  <p class="smaller"><u>{{NOTE}}</u> {{SMALL2}}</p>
 
-  <article>
-    <h2>Quanti articoli ci sono su Wikipedia in italiano?</h2>
-    <p>{{ARTICLES_LINE}}</p>
-    <h2>Differenza tra articoli e pagine</h2>
-    <p>Gli articoli (o voci) sono le pagine enciclopediche vere e proprie. Le pagine totali comprendono anche discussioni, redirect, categorie, file e pagine di servizio, per questo sono molte di più.</p>
-    <h2>Come si calcola?</h2>
-    <p>Sommiamo le pagine di ogni edizione linguistica, incluse voci, discussioni e pagine di servizio. Il numero cambia continuamente perché ogni minuto vengono create e modificate centinaia di pagine.</p>
-    <h2>E le parole?</h2>
-    <p>Moltiplicando il numero di pagine per le parole medie per voce si ottiene una stima, molto approssimata, delle parole contenute in tutta Wikipedia.</p>
-  </article>
-
-  <a class="cta" href="{{WIKI_LINK}}">Visita Wikipedia →</a>
-</main>
-<footer>Enciclometro · stime indipendenti, non affiliato a Wikimedia Foundation</footer>
+  <nav class="langs" aria-label="{{LANGS_LABEL}}">{{LANGS}}</nav>
+</div>
+<script>
+(() => {
+  const b = document.getElementById('refresh');
+  b.addEventListener('click', () => { b.classList.remove('spin'); void b.offsetWidth; b.classList.add('spin'); });
+  b.addEventListener('transitionend', () => b.classList.remove('spin'));
+  document.getElementById('method').addEventListener('click', () => { document.getElementById('faq').open = true; });
+})();
+</script>
 </body>
 </html>

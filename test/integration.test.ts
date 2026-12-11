@@ -74,6 +74,10 @@ describe('server con PostgreSQL', { skip }, () => {
     assert.equal(devices.length, 0);
     // La calcolatrice chiede comunque il login.
     assert.match(await pc.text('/app/'), /api\/auth\/login/);
+    // Video della guida: solo con l'accesso all'area.
+    assert.equal((await new Browser(s.url).req('/area/guida/video/it/prima.mp4')).status, 401);
+    assert.equal((await pc.req('/area/guida/video/it/nessuno.mp4')).status, 404);
+    assert.equal((await pc.req('/area/guida/video/it/..%2F..%2Fpackage.json')).status, 404);
   });
 
   test('calcolatrice: il login attiva il dispositivo e rispetta il limite', async () => {
@@ -134,6 +138,12 @@ describe('server con PostgreSQL', { skip }, () => {
     const cover = new Browser(s.url, COVER_HOST);
     for (const p of ['/area/', '/app/', '/admin/', '/vendita']) assert.equal((await cover.req(p)).status, 404, p);
     assert.match(await cover.text('/'), /Enciclometro/);
+    const en = await cover.text('/?lang=en');
+    assert.match(en, /Encyclometer/);
+    assert.match(en, /6\d,\d{3},\d{3}/);
+    assert.equal(cover.cookies.get('lang'), 'en');
+    assert.match(await cover.text('/privacy'), /analytics/);
+    assert.doesNotMatch(en + (await cover.text('/?lang=it')), /Lemma/);
     const sales = new Browser(s.url);
     assert.equal((await sales.req('/wiki/Roma')).status, 404);
     assert.equal((await sales.req('/')).status, 200);

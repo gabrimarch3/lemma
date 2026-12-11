@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 export type Req = IncomingMessage;
@@ -53,6 +54,35 @@ export function send(ctx: Ctx, status: number, body: string | Buffer = '', type 
   ctx.res.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', ...headers });
   ctx.res.end(body);
 }
+/**
+ * File statico con supporto per le richieste Range (i video si possono far scorrere senza scaricarli tutti).
+ * Il chiamante ha già controllato accesso e percorso.
+ */
+export function sendFileRange(ctx: Ctx, file: string, type: string, headers: Headers = {}): void {
+  let size: number;
+  try {
+    size = fs.statSync(file).size;
+  } catch {
+    return send(ctx, 404, 'Not found', 'text/plain; charset=utf-8');
+  }
+  const base = { 'content-type': type, 'accept-ranges': 'bytes', ...headers };
+  const m = /^bytes=(\d*)-(\d*)$/.exec(String(ctx.req.headers.range ?? ''));
+  if (m && (m[1] || m[2])) {
+    let start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+    let end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+    if (start >= size || start > end) {
+      ctx.res.writeHead(416, { ...base, 'content-range': `bytes */${size}` });
+      return void ctx.res.end();
+    }
+    ctx.res.writeHead(206, { ...base, 'content-range': `bytes ${start}-${end}/${size}`, 'content-length': String(end - start + 1) });
+    if (ctx.method === 'HEAD') return void ctx.res.end();
+    return void fs.createReadStream(file, { start, end }).pipe(ctx.res);
+  }
+  ctx.res.writeHead(200, { ...base, 'content-length': String(size) });
+  if (ctx.method === 'HEAD') return void ctx.res.end();
+  fs.createReadStream(file).pipe(ctx.res);
+}
+
 export const html = (ctx: Ctx, body: string, headers: Headers = {}, status = 200) => send(ctx, status, body, undefined, headers);
 export const json = (ctx: Ctx, obj: unknown, status = 200, headers: Headers = {}) => send(ctx, status, JSON.stringify(obj), 'application/json', headers);
 export const text = (ctx: Ctx, status: number, body: string) => send(ctx, status, body, 'text/plain; charset=utf-8');
