@@ -89,10 +89,11 @@ Il database dei test viene **azzerato** a ogni esecuzione: usane uno dedicato. S
    - `ADMIN_KEY`: chiave del pannello clienti, stringa lunga e casuale (`openssl rand -hex 24`).
    - `APP_SECRET`: facoltativa, firma i cookie di accesso. Se manca viene generata una volta e salvata nel database.
    - `COVER_URL` e `COVER_QUERY`: indirizzo del sito di copertura e ricerca Google da far fare allo spettatore. Compaiono nella guida riservata.
+   - `WIKI_URL`: dominio dedicato alla copia di Wikipedia (es. `https://wikipedai.it`). Quando la sessione è collegata, "Visita Wikipedia" dell'Enciclometro porta lo spettatore lì (il codice di sessione passa firmato nell'indirizzo e diventa un cookie del nuovo dominio); senza collegamento si va alla Wikipedia vera. Vuoto: la copia resta sul dominio di copertura.
    - `PRODUCT_NAME`, `SALES_PRICE`, `SALES_DEVICE_PRICE`, `SALES_CONTACT_URL`: nome, prezzi e link del pulsante "Acquista" (mailto:, WhatsApp `https://wa.me/39…`, Instagram).
    - `WIKI_LANG`: `it` (default) o `en`.
    - `VAPID_PUBLIC_KEY` e `VAPID_PRIVATE_KEY`: chiavi per le notifiche push del peek. Facoltative: se mancano vengono generate una volta e salvate nel database (oppure generale con `npm run vapid-keys`).
-5. **Domains:** aggiungi **entrambi** i domini (copertura e vendita) alla stessa applicazione, *Container Port* `3000`, HTTPS attivo con Let's Encrypt. Il server distingue i due domini dall'indirizzo richiesto.
+5. **Domains:** aggiungi **tutti** i domini (copertura, vendita e, se impostato, quello di `WIKI_URL`) alla stessa applicazione, *Container Port* `3000`, HTTPS attivo con Let's Encrypt. Il server distingue i due domini dall'indirizzo richiesto.
 6. **Deploy.** Le migrazioni del database partono da sole all'avvio. L'healthcheck `/healthz` risponde 200 solo se il database è raggiungibile.
 
 Ogni modifica alle variabili d'ambiente richiede un nuovo **Deploy** per avere effetto. *Rebuild* e *Deploy* non toccano più i dati: stanno nel servizio PostgreSQL, non nel container. Non eliminare il servizio database.

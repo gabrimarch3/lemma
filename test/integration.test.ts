@@ -31,7 +31,7 @@ describe('server con PostgreSQL', { skip }, () => {
     });
   });
 
-  const aiEnv = () => ({ OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: `http://127.0.0.1:${(ai.address() as AddressInfo).port}` });
+  const aiEnv = () => ({ WIKI_URL: 'https://wiki.test', OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: `http://127.0.0.1:${(ai.address() as AddressInfo).port}` });
 
   before(async () => {
     const db = createPool(TEST_DB);
@@ -159,6 +159,38 @@ describe('server con PostgreSQL', { skip }, () => {
     await firstLogin(phone, 'pair@x.it', password);
     assert.deepEqual(await phone.json(`/api/pair?n=${encodeCode(code)}`), { ok: true, code });
     assert.equal((await new Browser(s.url).req(`/api/pair?n=${encodeCode(code)}`)).status, 401);
+  });
+
+  test('WIKI_URL: la sessione collegata passa alla copia sul suo dominio', async () => {
+    const cover = new Browser(s.url, COVER_HOST);
+    await cover.text('/');
+    const code = cover.cookies.get('lm')!;
+    // Non collegata: Wikipedia vera, come prima.
+    assert.match((await cover.req('/wiki/Roma')).headers.get('location')!, /^https:\/\/\w+\.wikipedia\.org\/wiki\/Roma$/);
+    const { encodeCode } = await import('../src/modules/performer/sessions.ts');
+    const { password } = await createUser('wikihost@x.it');
+    const phone = new Browser(s.url);
+    await firstLogin(phone, 'wikihost@x.it', password);
+    await phone.json(`/api/pair?n=${encodeCode(code)}`);
+    // Collegata: al dominio della copia, con il codice firmato.
+    const loc = new URL((await cover.req('/wiki/Roma?x=1')).headers.get('location')!);
+    assert.equal(loc.origin + loc.pathname, 'https://wiki.test/wiki/Roma');
+    assert.equal(loc.searchParams.get('x'), '1');
+    const token = loc.searchParams.get('lmh')!;
+    assert.ok(token.startsWith(code + '.'));
+    // Sul dominio della copia il codice diventa il cookie e l'indirizzo torna pulito.
+    const wiki = new Browser(s.url, 'wiki.test');
+    const hop = await wiki.req(loc.pathname + loc.search);
+    assert.equal(hop.status, 302);
+    assert.equal(hop.headers.get('location'), '/wiki/Roma?x=1');
+    assert.equal(wiki.cookies.get('lm'), code);
+    // Un codice senza firma valida non crea la sessione.
+    const intruder = new Browser(s.url, 'wiki.test');
+    await intruder.req(`/wiki/Roma?lmh=${code}.${'A'.repeat(22)}`);
+    await intruder.req(`/wiki/Roma?lmh=${code}`);
+    assert.equal(intruder.cookies.get('lm'), undefined);
+    // La home del dominio della copia porta alla pagina principale, non all'Enciclometro.
+    assert.match((await wiki.req('/')).headers.get('location')!, /^\/wiki\//);
   });
 
   test('force MOABT: solo con sessione collegata e attivo, riscritture controllate e in cache', async () => {

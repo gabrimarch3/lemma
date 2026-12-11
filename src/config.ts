@@ -19,6 +19,8 @@ export interface Config {
   product: string;
   sales: { contact: string; price: string; devicePrice: string };
   cover: { url: string; query: string; style: 'stats' | 'wiki' };
+  /** Dominio dedicato alla copia di Wikipedia (es. https://wikipedai.it). Vuoto: la copia sta sul dominio di copertura. */
+  wikiUrl: string;
   /** Force MOABT: riscrittura dei paragrafi con OpenAI. Senza chiave la funzione è spenta. */
   openai: { key: string; model: string; reasoning: string; baseUrl: string };
 }
@@ -73,6 +75,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       query: (env.COVER_QUERY || 'quanti articoli ci sono su Wikipedia').trim(),
       style: (env.COVER_STYLE ?? '').trim().toLowerCase() === 'wiki' ? 'wiki' : 'stats',
     },
+    wikiUrl: trimSlash((env.WIKI_URL ?? '').trim()),
     openai: {
       key: (env.OPENAI_API_KEY ?? '').trim(),
       model: (env.OPENAI_MODEL || 'gpt-5.4-mini').trim(),
