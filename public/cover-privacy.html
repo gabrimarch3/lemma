@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="{{LANG}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{TITLE}}</title>
+<link rel="canonical" href="{{CANONICAL}}">
+<link rel="icon" type="image/svg+xml" href="{{FAVICON}}">
+<style>
+  :root { --ink:#202122; --soft:#54595d; --faint:#72777d; --rule:#eaecf0; --link:#1f5fd1;
+    --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Noto Serif","Times New Roman",serif; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font:400 17px/1.65 var(--serif); color:var(--ink); background:#fff; padding:0 16px; }
+  a { color:var(--link); text-underline-offset:3px; }
+  header { text-align:center; }
+  .brand { display:inline-flex; align-items:center; gap:8px; margin:18px auto 0; color:var(--ink); text-decoration:none; font-size:18px; font-weight:700; }
+  .brand span i { font-style:normal; color:var(--link); }
+  main { max-width:620px; margin:40px auto 0; }
+  h1 { font-size:30px; margin-bottom:16px; }
+  p { margin-bottom:14px; }
+  .back { display:inline-block; margin-top:12px; }
+  footer { max-width:620px; margin:28px auto 30px; padding-top:12px; border-top:1px solid var(--rule); font-size:13px; color:var(--faint); text-align:center; }
+</style>
+</head>
+<body>
+<header><a class="brand" href="{{HOME}}">{{LOGO_SMALL}}<span>{{NAME_A}}<i>{{NAME_B}}</i></span></a></header>
+<main>
+  <h1>{{H1}}</h1>
+  {{BODY}}
+  <a class="back" href="{{HOME}}">{{BACK}}</a>
+</main>
+<footer>{{SMALL2}}</footer>
+</body>
+</html>

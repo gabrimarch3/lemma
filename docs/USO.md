@@ -42,7 +42,7 @@ Per provarlo dai telefoni, apri `http://IP-DEL-COMPUTER:3000/`: telefoni e Mac d
 
 Si può cambiare effetto anche durante la routine: quello che lo spettatore ha già fatto resta in cronologia.
 
-1. Lo spettatore apre il sito di copertura: una pagina identica a Wikipedia intitolata "Statistiche di Wikipedia". Legge ad alta voce il numero delle pagine totali (8 cifre, inizia con 6).
+1. Lo spettatore apre il sito di copertura: l'Enciclometro (in inglese Encyclometer, secondo la lingua del telefono o `?lang=en`) oppure, con `COVER_STYLE=wiki`, una pagina nella grafica di Wikipedia intitolata "Statistiche di Wikipedia". Legge ad alta voce il numero grande (8 cifre, inizia con 6).
 2. Tu digiti il numero nella calcolatrice e premi **×**. Se il numero è valido il telefono è collegato: lo senti da una vibrazione brevissima, senza nessun segnale visibile.
 3. Lo spettatore legge "Parole in media per voce" (612). Tu digiti `612` e premi **=**: il risultato giustifica l'uso del telefono.
 4. Lo spettatore tocca la lente o il logo di Wikipedia, cerca un argomento qualsiasi e apre la voce.

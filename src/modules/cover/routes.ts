@@ -1,14 +1,15 @@
-// Sito di copertura (Enciclometro) e copia di Wikipedia, sul dominio che vede lo spettatore.
+// Sito di copertura (Enciclometro / Encyclometer) e copia di Wikipedia, sul dominio che vede lo spettatore.
 import fs from 'node:fs';
 import path from 'node:path';
-import { cookie, html, json, notFound, openSse, readJson, redirect, send, str } from '../../http/context.ts';
+import { cookie, html, json, notFound, openSse, readJson, redirect, send, str, type Ctx } from '../../http/context.ts';
 import type { Router } from '../../http/router.ts';
 import { esc, fill, jsonForScript, PUBLIC_DIR, template } from '../../lib/html.ts';
 import type { PushService } from '../performer/push.ts';
 import { encodeCode, formatThousands, SESSION_TTL_MS, type SessionStore, type SpectatorEvent } from '../performer/sessions.ts';
 import type { Site } from '../site.ts';
 import { type Moabt, type Para } from './moabt.ts';
-import { mustGoToRealWikipedia, safeDecode, type Page, type Wikipedia } from './wikipedia.ts';
+import { BOOK_SVG, COVER_LANGS, FAVICON, LANG_NAMES, logoSvg, pickCoverLang, TEXT, WATERMARK, type CoverLang, type CoverText } from './brand.ts';
+import { mustGoToRealWikipedia, safeDecode, Wikipedia, type Page } from './wikipedia.ts';
 
 const NOINDEX = { 'x-robots-tag': 'noindex, nofollow' };
 const STATIC_TYPES: Record<string, string> = {
@@ -27,44 +28,112 @@ interface Deps {
 export function coverRoutes(router: Router, { sessions, wiki, push, site, moabt }: Deps): void {
   const { cover } = site.config;
 
+  // Enciclometro in italiano o in inglese. La lingua del sito non cambia quella della copia di Wikipedia (WIKI_LANG).
+  const counters = new Map<string, Wikipedia>([[wiki.lang, wiki]]);
+  const counter = (lang: string) => {
+    if (!counters.has(lang)) counters.set(lang, new Wikipedia(lang, site.config.contact));
+    return counters.get(lang)!;
+  };
+  const coverLang = (ctx: Ctx) =>
+    pickCoverLang(ctx.url.searchParams.get('lang'), ctx.cookies.lang, String(ctx.req.headers['accept-language'] ?? ''), wiki.lang);
+  const defaultLang = pickCoverLang(null, undefined, '', wiki.lang);
+  const langUrl = (base: string, lang: CoverLang, p = '/') => base + p + (lang === defaultLang ? '' : `?lang=${lang}`);
+  const langCookie = (ctx: Ctx, lang: CoverLang) => (ctx.url.searchParams.get('lang') ? [cookie(ctx, 'lang', lang, 365 * 86400)] : []);
+  const brandVars = (tx: CoverText) => ({
+    NAME_A: esc(tx.nameA),
+    NAME_B: esc(tx.nameB),
+    LOGO_SMALL: logoSvg(26),
+    FAVICON: esc(FAVICON),
+    HOME: '/',
+    SMALL2: esc(tx.small2.replace('{year}', String(new Date().getFullYear()))),
+  });
+
   // Home: crea (o riusa) la sessione dello spettatore e mostra il numero che contiene il codice.
   router.get('/', async (ctx) => {
     const s = sessions.get(ctx.cookies.lm) ?? sessions.create();
     s.lastSeen = Date.now();
-    const total = formatThousands(encodeCode(s.code));
+    const lang = coverLang(ctx);
+    const tx = TEXT[lang];
+    const code = encodeCode(s.code);
     // COVER_STYLE=wiki: pagina nella grafica di Wikipedia. Mai indicizzata: Google la segnalerebbe come ingannevole.
     const wikiStyle = cover.style === 'wiki' && wiki.skinAvailable;
     let body: string;
-    if (wikiStyle) body = wiki.coverPage(total).html;
+    if (wikiStyle) body = wiki.coverPage(formatThousands(code)).html;
     else {
-      const n = await wiki.articleCount();
-      const answer = n
-        ? `Secondo le statistiche ufficiali di Wikimedia, oggi Wikipedia in ${wiki.lang === 'it' ? 'italiano' : 'lingua ' + wiki.lang} conta ${formatThousands(n)} articoli. Il numero cresce ogni giorno con le nuove voci create dagli utenti.`
-        : 'Il numero di articoli di Wikipedia cresce ogni giorno con le nuove voci create dagli utenti; le statistiche ufficiali sono pubblicate da Wikimedia.';
+      const sep = (n: number | string) => formatThousands(n).replace(/\./g, tx.sep);
+      const n = await counter(lang).articleCount();
+      const answer = n ? tx.answerKnown.replace('{n}', sep(n)) : tx.answerUnknown;
       const base = site.baseUrl(ctx);
+      const canonical = langUrl(base, lang);
+      const date = new Date().toLocaleDateString(tx.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Rome' });
       const ld = {
         '@context': 'https://schema.org',
         '@graph': [
-          { '@type': 'WebSite', name: 'Enciclometro', url: base + '/', inLanguage: 'it' },
-          { '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: 'Quanti articoli ci sono su Wikipedia?', acceptedAnswer: { '@type': 'Answer', text: answer } }] },
+          { '@type': 'WebSite', name: tx.name, url: canonical, inLanguage: lang },
+          { '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: tx.h1, acceptedAnswer: { '@type': 'Answer', text: answer } }] },
         ],
       };
       body = fill(template('cover.html'), {
-        TOTAL: total,
+        ...brandVars(tx),
+        LANG: lang,
+        TITLE: esc(tx.title),
+        DESCRIPTION: esc(tx.description),
+        OG_DESCRIPTION: esc(tx.ogDescription),
+        OG_LOCALE: tx.ogLocale,
+        CANONICAL: esc(canonical),
+        ALTERNATES: [...COVER_LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${esc(langUrl(base, l))}">`),
+          `<link rel="alternate" hreflang="x-default" href="${esc(base)}/">`].join('\n'),
+        NAME: esc(tx.name),
+        WATERMARK: esc(WATERMARK),
+        H1: esc(tx.h1),
+        H2: esc(tx.h2),
+        BEFORE: esc(tx.before),
+        TOTAL: sep(code),
+        AFTER: esc(tx.after.replace('{date}', date)),
+        REFRESH: esc(tx.refresh),
+        WORDS: tx.words,
+        EDITION: n ? `<p class="edition">${tx.editionLine.replace('{n}', sep(n))}</p>` : '',
         WIKI_LINK: '/wiki/' + wiki.mainPage,
-        BASE: esc(base),
-        ARTICLES_LINE: esc(answer),
+        LOGO_BIG: BOOK_SVG,
+        VISIT: esc(tx.visit),
+        MORE: esc(tx.more),
+        FAQ: tx.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('\n    '),
+        SMALL1: esc(tx.small1),
+        METHOD: esc(tx.method),
+        PRIVACY: esc(tx.privacy),
+        PRIVACY_URL: '/privacy',
+        NOTE: esc(tx.note),
+        LANGS_LABEL: esc(tx.langsLabel),
+        LANGS: COVER_LANGS.map((l) => (l === lang
+          ? `<a class="current" aria-current="page" href="/?lang=${l}">${LANG_NAMES[l]}</a>`
+          : `<a href="/?lang=${l}" hreflang="${l}" lang="${l}">${LANG_NAMES[l]}</a>`)).join(''),
         JSONLD: jsonForScript(ld),
       });
     }
-    html(ctx, body, { 'set-cookie': cookie(ctx, 'lm', s.code, SESSION_TTL_MS / 1000), ...(wikiStyle ? NOINDEX : {}) });
+    html(ctx, body, { 'set-cookie': [cookie(ctx, 'lm', s.code, SESSION_TTL_MS / 1000), ...langCookie(ctx, lang)], ...(wikiStyle ? NOINDEX : {}) });
+  });
+
+  router.get('/privacy', (ctx) => {
+    const lang = coverLang(ctx);
+    const tx = TEXT[lang];
+    html(ctx, fill(template('cover-privacy.html'), {
+      ...brandVars(tx),
+      LANG: lang,
+      TITLE: esc(`${tx.privacyTitle} | ${tx.name}`),
+      CANONICAL: esc(langUrl(site.baseUrl(ctx), lang, '/privacy')),
+      H1: esc(tx.privacyTitle),
+      BODY: tx.privacyBody.map((p) => `<p>${esc(p)}</p>`).join('\n  '),
+      BACK: esc(tx.back),
+    }), { 'set-cookie': langCookie(ctx, lang) });
   });
 
   router.get('/robots.txt', (ctx) =>
     send(ctx, 200, `User-agent: *\nAllow: /$\nDisallow: /wiki/\nDisallow: /w/\nDisallow: /api/\n\nSitemap: ${site.baseUrl(ctx)}/sitemap.xml\n`, 'text/plain; charset=utf-8'));
   router.get('/sitemap.xml', (ctx) => {
     const day = new Date().toISOString().slice(0, 10);
-    send(ctx, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>${esc(site.baseUrl(ctx))}/</loc><lastmod>${day}</lastmod><changefreq>daily</changefreq></url></urlset>\n`, 'application/xml; charset=utf-8');
+    const base = site.baseUrl(ctx);
+    const urls = [...COVER_LANGS.map((l) => langUrl(base, l)), ...COVER_LANGS.map((l) => langUrl(base, l, '/privacy'))];
+    send(ctx, 200, `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${urls.map((u) => `<url><loc>${esc(u)}</loc><lastmod>${day}</lastmod></url>`).join('')}</urlset>\n`, 'application/xml; charset=utf-8');
   });
 
   // Copia di Wikipedia. Senza sessione collegata, per richieste non GET o pagine sensibili: Wikipedia vera.

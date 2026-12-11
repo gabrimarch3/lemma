@@ -4,6 +4,7 @@ import { loadConfig, ConfigError } from '../src/config.ts';
 import { hashPassword, randomId, Signer, verifyPassword } from '../src/lib/crypto.ts';
 import { pickLanguage, render, t } from '../src/lib/i18n.ts';
 import { deviceLabel } from '../src/lib/user-agent.ts';
+import { pickCoverLang } from '../src/modules/cover/brand.ts';
 import { decodeNumber, encodeCode, formatThousands } from '../src/modules/performer/sessions.ts';
 
 test('codice di sessione: andata e ritorno, errori di battitura rifiutati', () => {
@@ -77,4 +78,13 @@ test('MOABT: regola della prima parola lunga e controllo delle riscritture', asy
   assert.equal(checkRewrite(orig, 'Successivamente crebbe.', W), null, 'troppo corta');
   assert.equal(checkRewrite(orig, 'Successivamente <b>nel</b> 1990 la città crebbe molto e divenne capoluogo.', W), null, 'HTML');
   assert.deepEqual(usableWords(['casa', ' Imperatore ', 'imperatore', 'due parole', 'Raccomandabile']), ['Imperatore', 'Raccomandabile']);
+});
+
+test('lingua del sito di copertura: ?lang > cookie > telefono > Wikipedia', () => {
+  assert.equal(pickCoverLang('en', 'it', 'it-IT', 'it'), 'en');
+  assert.equal(pickCoverLang(null, 'en', 'it-IT', 'it'), 'en');
+  assert.equal(pickCoverLang(null, undefined, 'en-US,en;q=0.9', 'it'), 'en');
+  assert.equal(pickCoverLang(null, undefined, 'de-DE,fr;q=0.8', 'it'), 'it');
+  assert.equal(pickCoverLang(null, undefined, 'de-DE', 'en'), 'en');
+  assert.equal(pickCoverLang('xx', undefined, '', 'fr'), 'it');
 });
