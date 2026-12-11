@@ -3,12 +3,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cookie, html, json, notFound, openSse, readJson, redirect, send, str, type Ctx } from '../../http/context.ts';
 import type { Router } from '../../http/router.ts';
-import { esc, fill, jsonForScript, PUBLIC_DIR, template } from '../../lib/html.ts';
+import { esc, fill, PUBLIC_DIR, template } from '../../lib/html.ts';
 import type { PushService } from '../performer/push.ts';
 import { encodeCode, formatThousands, SESSION_TTL_MS, type SessionStore, type SpectatorEvent } from '../performer/sessions.ts';
 import type { Site } from '../site.ts';
 import { type Moabt, type Para } from './moabt.ts';
-import { BOOK_SVG, COVER_LANGS, FAVICON, LANG_NAMES, logoSvg, pickCoverLang, TEXT, WATERMARK, type CoverLang, type CoverText } from './brand.ts';
+import { COVER_LANGS, pickCoverLang, TEXT, type CoverLang } from './brand.ts';
+import { brandVars, coverHtml } from './page.ts';
 import { mustGoToRealWikipedia, safeDecode, Wikipedia, type Page } from './wikipedia.ts';
 
 const NOINDEX = { 'x-robots-tag': 'noindex, nofollow' };
@@ -39,15 +40,6 @@ export function coverRoutes(router: Router, { sessions, wiki, push, site, moabt 
   const defaultLang = pickCoverLang(null, undefined, '', wiki.lang);
   const langUrl = (base: string, lang: CoverLang, p = '/') => base + p + (lang === defaultLang ? '' : `?lang=${lang}`);
   const langCookie = (ctx: Ctx, lang: CoverLang) => (ctx.url.searchParams.get('lang') ? [cookie(ctx, 'lang', lang, 365 * 86400)] : []);
-  const brandVars = (tx: CoverText) => ({
-    NAME_A: esc(tx.nameA),
-    NAME_B: esc(tx.nameB),
-    LOGO_SMALL: logoSvg(26),
-    FAVICON: esc(FAVICON),
-    HOME: '/',
-    SMALL2: esc(tx.small2.replace('{year}', String(new Date().getFullYear()))),
-  });
-
   // Home: crea (o riusa) la sessione dello spettatore e mostra il numero che contiene il codice.
   router.get('/', async (ctx) => {
     const s = sessions.get(ctx.cookies.lm) ?? sessions.create();
@@ -60,54 +52,14 @@ export function coverRoutes(router: Router, { sessions, wiki, push, site, moabt 
     let body: string;
     if (wikiStyle) body = wiki.coverPage(formatThousands(code)).html;
     else {
-      const sep = (n: number | string) => formatThousands(n).replace(/\./g, tx.sep);
-      const n = await counter(lang).articleCount();
-      const answer = n ? tx.answerKnown.replace('{n}', sep(n)) : tx.answerUnknown;
       const base = site.baseUrl(ctx);
-      const canonical = langUrl(base, lang);
-      const date = new Date().toLocaleDateString(tx.locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Rome' });
-      const ld = {
-        '@context': 'https://schema.org',
-        '@graph': [
-          { '@type': 'WebSite', name: tx.name, url: canonical, inLanguage: lang },
-          { '@type': 'FAQPage', mainEntity: [{ '@type': 'Question', name: tx.h1, acceptedAnswer: { '@type': 'Answer', text: answer } }] },
-        ],
-      };
-      body = fill(template('cover.html'), {
-        ...brandVars(tx),
-        LANG: lang,
-        TITLE: esc(tx.title),
-        DESCRIPTION: esc(tx.description),
-        OG_DESCRIPTION: esc(tx.ogDescription),
-        OG_LOCALE: tx.ogLocale,
-        CANONICAL: esc(canonical),
-        ALTERNATES: [...COVER_LANGS.map((l) => `<link rel="alternate" hreflang="${l}" href="${esc(langUrl(base, l))}">`),
-          `<link rel="alternate" hreflang="x-default" href="${esc(base)}/">`].join('\n'),
-        NAME: esc(tx.name),
-        WATERMARK: esc(WATERMARK),
-        H1: esc(tx.h1),
-        H2: esc(tx.h2),
-        BEFORE: esc(tx.before),
-        TOTAL: sep(code),
-        AFTER: esc(tx.after.replace('{date}', date)),
-        REFRESH: esc(tx.refresh),
-        WORDS: tx.words,
-        EDITION: n ? `<p class="edition">${tx.editionLine.replace('{n}', sep(n))}</p>` : '',
-        WIKI_LINK: '/wiki/' + wiki.mainPage,
-        LOGO_BIG: BOOK_SVG,
-        VISIT: esc(tx.visit),
-        MORE: esc(tx.more),
-        FAQ: tx.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('\n    '),
-        SMALL1: esc(tx.small1),
-        METHOD: esc(tx.method),
-        PRIVACY: esc(tx.privacy),
-        PRIVACY_URL: '/privacy',
-        NOTE: esc(tx.note),
-        LANGS_LABEL: esc(tx.langsLabel),
-        LANGS: COVER_LANGS.map((l) => (l === lang
-          ? `<a class="current" aria-current="page" href="/?lang=${l}">${LANG_NAMES[l]}</a>`
-          : `<a href="/?lang=${l}" hreflang="${l}" lang="${l}">${LANG_NAMES[l]}</a>`)).join(''),
-        JSONLD: jsonForScript(ld),
+      body = coverHtml({
+        lang,
+        code,
+        articles: await counter(lang).articleCount(),
+        base,
+        langUrl: (l) => langUrl(base, l),
+        wikiLink: '/wiki/' + wiki.mainPage,
       });
     }
     html(ctx, body, { 'set-cookie': [cookie(ctx, 'lm', s.code, SESSION_TTL_MS / 1000), ...langCookie(ctx, lang)], ...(wikiStyle ? NOINDEX : {}) });

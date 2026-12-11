@@ -74,6 +74,10 @@ describe('server con PostgreSQL', { skip }, () => {
     assert.equal(devices.length, 0);
     // La calcolatrice chiede comunque il login.
     assert.match(await pc.text('/app/'), /api\/auth\/login/);
+    // Video della guida: solo con l'accesso all'area.
+    assert.equal((await new Browser(s.url).req('/area/guida/video/it/prima.mp4')).status, 401);
+    assert.equal((await pc.req('/area/guida/video/it/nessuno.mp4')).status, 404);
+    assert.equal((await pc.req('/area/guida/video/it/..%2F..%2Fpackage.json')).status, 404);
   });
 
   test('calcolatrice: il login attiva il dispositivo e rispetta il limite', async () => {
