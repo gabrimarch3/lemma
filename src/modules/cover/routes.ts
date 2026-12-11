@@ -1,4 +1,5 @@
 // Sito di copertura (Enciclometro / Encyclometer) e copia di Wikipedia, sul dominio che vede lo spettatore.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { cookie, html, json, notFound, openSse, readJson, redirect, send, str, type Ctx } from '../../http/context.ts';
@@ -48,8 +49,29 @@ export function coverRoutes(router: Router, { sessions, wiki, push, site, moabt 
     SMALL2: esc(tx.small2.replace('{year}', String(new Date().getFullYear()))),
   });
 
+  // Dominio dedicato alla copia di Wikipedia (WIKI_URL). Il codice di sessione passa da un dominio all'altro
+  // nell'indirizzo, firmato con una chiave del processo: non si può indovinare il codice di un altro spettatore.
+  const wikiHost = site.config.wikiUrl ? new URL(site.config.wikiUrl).hostname.toLowerCase() : '';
+  const HANDOFF = 'lmh';
+  const handoffKey = crypto.randomBytes(32);
+  const sign = (code: string) => crypto.createHmac('sha256', handoffKey).update(code).digest('base64url').slice(0, 22);
+  const verifyHandoff = (token: string): string | null => {
+    const [code = '', mac = ''] = token.split('.');
+    const got = Buffer.from(mac);
+    const want = Buffer.from(sign(code));
+    return got.length === want.length && crypto.timingSafeEqual(got, want) ? code : null;
+  };
+  const handoffUrl = (ctx: Ctx, code: string) => {
+    const u = new URL(site.config.wikiUrl + ctx.path + ctx.url.search);
+    u.searchParams.set(HANDOFF, `${code}.${sign(code)}`);
+    return u.toString();
+  };
+  const onWikiHost = (ctx: Ctx) => !!wikiHost && ctx.host === wikiHost;
+
   // Home: crea (o riusa) la sessione dello spettatore e mostra il numero che contiene il codice.
   router.get('/', async (ctx) => {
+    // Sul dominio della copia non c'è l'Enciclometro: la home porta alla pagina principale.
+    if (onWikiHost(ctx)) return redirect(ctx, '/wiki/' + wiki.mainPage);
     const s = sessions.get(ctx.cookies.lm) ?? sessions.create();
     s.lastSeen = Date.now();
     const lang = coverLang(ctx);
@@ -127,8 +149,9 @@ export function coverRoutes(router: Router, { sessions, wiki, push, site, moabt 
     }), { 'set-cookie': langCookie(ctx, lang) });
   });
 
-  router.get('/robots.txt', (ctx) =>
-    send(ctx, 200, `User-agent: *\nAllow: /$\nDisallow: /wiki/\nDisallow: /w/\nDisallow: /api/\n\nSitemap: ${site.baseUrl(ctx)}/sitemap.xml\n`, 'text/plain; charset=utf-8'));
+  router.get('/robots.txt', (ctx) => onWikiHost(ctx)
+    ? send(ctx, 200, 'User-agent: *\nDisallow: /\n', 'text/plain; charset=utf-8')
+    : send(ctx, 200, `User-agent: *\nAllow: /$\nDisallow: /wiki/\nDisallow: /w/\nDisallow: /api/\n\nSitemap: ${site.baseUrl(ctx)}/sitemap.xml\n`, 'text/plain; charset=utf-8'));
   router.get('/sitemap.xml', (ctx) => {
     const day = new Date().toISOString().slice(0, 10);
     const base = site.baseUrl(ctx);
@@ -139,6 +162,20 @@ export function coverRoutes(router: Router, { sessions, wiki, push, site, moabt 
   // Copia di Wikipedia. Senza sessione collegata, per richieste non GET o pagine sensibili: Wikipedia vera.
   router.get((p) => p === '/wiki' || p === '/wiki/', (ctx) => redirect(ctx, '/wiki/' + wiki.mainPage));
   router.all((p) => p.startsWith('/wiki/') || p === '/w/index.php', async (ctx) => {
+    // Copia su un dominio dedicato (WIKI_URL): lo spettatore collegato ci arriva dall'Enciclometro.
+    if (wikiHost && ctx.host !== wikiHost) {
+      const s = sessions.get(ctx.cookies.lm);
+      if (s && s.paired && ctx.method === 'GET' && !mustGoToRealWikipedia(ctx.url)) return redirect(ctx, handoffUrl(ctx, s.code));
+    }
+    // Arrivo sul dominio della copia: il codice firmato diventa il cookie di sessione, poi l'indirizzo torna pulito.
+    const token = ctx.url.searchParams.get(HANDOFF);
+    if (token !== null) {
+      const clean = new URL(ctx.url.toString());
+      clean.searchParams.delete(HANDOFF);
+      const code = verifyHandoff(token);
+      const s = code ? sessions.get(code) : null;
+      return redirect(ctx, clean.pathname + clean.search, 302, s ? { 'set-cookie': cookie(ctx, 'lm', s.code, SESSION_TTL_MS / 1000) } : {});
+    }
     const real = wiki.origin + ctx.path + ctx.url.search;
     const s = sessions.get(ctx.cookies.lm);
     if (!s || !s.paired || ctx.method !== 'GET' || mustGoToRealWikipedia(ctx.url) || !wiki.skinAvailable) {
